@@ -65,8 +65,9 @@ export function streamGuest(
   messages: { role: 'user' | 'assistant'; content: string }[],
   onEvent: (e: StreamEvent) => void,
   signal: AbortSignal,
+  choice: { provider: string; model: string } = { provider: 'auto', model: 'auto' },
 ): Promise<void> {
-  return postSse('/api/v1/guest/chat', { messages }, onEvent, signal)
+  return postSse('/api/v1/guest/chat', { messages, ...choice }, onEvent, signal)
 }
 
 async function postSse(url: string, body: unknown, onEvent: (e: StreamEvent) => void, signal: AbortSignal): Promise<void> {

@@ -429,8 +429,10 @@ def stream_reply(user_id: UUID, conversation_id: UUID, text: str) -> Iterator[st
         db.close()
 
 
-def stream_guest(turns: list[tuple[str, str]]) -> Iterator[str]:
-    """Guest chat: free models only (auto), nothing is written to the database."""
+def stream_guest(
+    turns: list[tuple[str, str]], provider_id: str = "auto", model: str = "auto"
+) -> Iterator[str]:
+    """Guest chat: free models only, nothing is written to the database."""
     text = turns[-1][1]
     detection = language.resolve(text, None, None)
     system = SYSTEM_PROMPT + "\n\n" + detection.reply_instruction()
@@ -443,10 +445,10 @@ def stream_guest(turns: list[tuple[str, str]]) -> Iterator[str]:
             break
         picked.append(ChatMessage(role, content))
     result = StreamResult()
-    yield _sse("meta", {"language": detection.language, "provider": "auto", "model": "auto"})
+    yield _sse("meta", {"language": detection.language, "provider": provider_id, "model": model})
     try:
-        for chunk in get_provider("auto").stream(
-            "auto", [ChatMessage("system", system), *reversed(picked)], result
+        for chunk in get_provider(provider_id).stream(
+            model, [ChatMessage("system", system), *reversed(picked)], result
         ):
             yield _sse("delta", {"text": chunk})
     except AppError as e:

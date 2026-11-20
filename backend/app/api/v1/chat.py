@@ -23,7 +23,7 @@ router = APIRouter(tags=["chat"])
 
 
 @router.get("/models")
-def list_models(user: CurrentUser) -> list[dict[str, object]]:
+def list_models() -> list[dict[str, object]]:  # public: guests pick models too
     s = get_settings()
     return [
         {
@@ -228,6 +228,8 @@ class GuestTurn(BaseModel):
 
 class GuestIn(BaseModel):
     messages: list[GuestTurn] = Field(min_length=1, max_length=60)
+    provider: str = "auto"
+    model: str = "auto"
 
 
 @router.post("/guest/chat")
@@ -235,10 +237,14 @@ def guest_chat(body: GuestIn, request: Request) -> StreamingResponse:
     """No account needed. Free models only; the chat is not stored on the server."""
     if body.messages[-1].role != "user":
         raise AppError("bad_request", "The last message must be from the user.", 422)
+    p = PROVIDERS.get(body.provider)
+    if p is None or body.provider == "mock" or p.info.paid or not p.configured():
+        raise AppError("unknown_provider", "This model is not available.", 400)
+    model_info(p, body.model)
     enforce(request, "guest-chat-min", 6, 60)
     enforce(request, "guest-chat-day", 60, 86400)
     return StreamingResponse(
-        svc.stream_guest([(m.role, m.content) for m in body.messages]),
+        svc.stream_guest([(m.role, m.content) for m in body.messages], body.provider, body.model),
         media_type="text/event-stream",
         headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
     )

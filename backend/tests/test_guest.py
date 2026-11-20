@@ -13,7 +13,19 @@ def test_guest_chat_streams_and_stores_nothing(api: Api, db: Session, monkeypatc
     assert db.scalar(select(func.count()).select_from(Message)) == 0
 
 
-def test_guest_chat_validates_and_rate_limits(api: Api) -> None:
+def test_guest_chat_validates_and_rate_limits(api: Api, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    monkeypatch.setattr(providers.AutoProvider, "candidates", lambda self, t: ["mock"])
+    assert (
+        api.post(
+            "/guest/chat",
+            {
+                "messages": [{"role": "user", "content": "hi"}],
+                "provider": "mock",
+                "model": "aura-mock-1",
+            },
+        ).status_code
+        == 400
+    )
     bad = api.post("/guest/chat", {"messages": [{"role": "assistant", "content": "hi"}]})
     assert bad.status_code == 422
     codes = [

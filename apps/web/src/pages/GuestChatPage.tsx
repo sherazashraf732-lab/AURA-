@@ -3,10 +3,13 @@ import { Link } from 'react-router'
 import { ArrowUp, Plus, Square } from 'lucide-react'
 import { AuraMark } from '@/components/brand/AuraMark'
 import { AttachButton } from '@/components/AttachButton'
-import { streamGuest } from '@/lib/chat'
+import { useQuery } from '@tanstack/react-query'
+import { api } from '@/lib/api'
+import { streamGuest, type ProviderInfo } from '@/lib/chat'
 
 type Turn = { role: 'user' | 'assistant'; content: string }
-const KEY = 'aura_guest_chat' // kept only in this browser; never stored on the server
+type SavedChat = { id: string; title: string; turns: Turn[] }
+const KEY = 'aura_guest_chats' // saved only in this browser; never stored on the server
 
 const CHIPS: [string, string][] = [
   ['✎ Write', 'Help me write '],
@@ -15,9 +18,9 @@ const CHIPS: [string, string][] = [
   ['▤ Analyze data', 'Analyze this data: '],
 ]
 
-function load(): Turn[] {
+function load(): SavedChat[] {
   try {
-    return JSON.parse(localStorage.getItem(KEY) ?? '[]') as Turn[]
+    return JSON.parse(localStorage.getItem(KEY) ?? '[]') as SavedChat[]
   } catch {
     return []
   }
@@ -29,22 +32,33 @@ function greeting(): string {
 }
 
 export function GuestChatPage() {
-  const [turns, setTurns] = useState<Turn[]>(load)
+  const [chats, setChats] = useState<SavedChat[]>(load)
+  const [activeId, setActiveId] = useState<string>(() => crypto.randomUUID())
+  const turns = chats.find((c) => c.id === activeId)?.turns ?? []
+  const setTurns = (next: Turn[]) =>
+    setChats((all) => {
+      const rest = all.filter((c) => c.id !== activeId)
+      if (!next.length) return rest
+      const title = (next[0].content.split('\n')[0] || 'New chat').slice(0, 60)
+      return [{ id: activeId, title, turns: next }, ...rest].slice(0, 50)
+    })
   const [text, setText] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const abort = useRef<AbortController | null>(null)
   const end = useRef<HTMLDivElement>(null)
   const input = useRef<HTMLTextAreaElement>(null)
+  const [choice, setChoice] = useState('auto|auto')
+  const providers = useQuery({ queryKey: ['models'], queryFn: () => api<ProviderInfo[]>('/models') })
 
   useEffect(() => {
     try {
-      localStorage.setItem(KEY, JSON.stringify(turns.slice(-60)))
+      localStorage.setItem(KEY, JSON.stringify(chats))
     } catch {
       /* private mode: chat still works, it just is not remembered */
     }
     end.current?.scrollIntoView?.({ block: 'end' })
-  }, [turns])
+  }, [chats])
 
   async function send() {
     const content = text.trim()
@@ -66,6 +80,7 @@ export function GuestChatPage() {
           } else if (e.event === 'error') setError(e.data.message)
         },
         abort.current.signal,
+        { provider: choice.split('|')[0], model: choice.slice(choice.indexOf('|') + 1) },
       )
     } catch (e) {
       if ((e as Error).name !== 'AbortError') setError((e as Error).message || 'Something went wrong.')
@@ -100,7 +115,17 @@ export function GuestChatPage() {
       />
       <div className="mt-2 flex items-center gap-2">
         <AttachButton onText={(t) => setText((d) => t + d)} />
-        <span className="ml-auto rounded-lg border border-border px-2.5 py-1.5 text-sm text-muted">Auto (best available) ▾</span>
+        <select
+          aria-label="Model"
+          value={choice}
+          onChange={(e) => setChoice(e.target.value)}
+          className="ml-auto h-9 rounded-lg border border-border bg-surface px-2 text-sm text-muted"
+        >
+          <option value="auto|auto">Auto (best available)</option>
+          {providers.data
+            ?.filter((p) => p.available && p.id !== 'mock' && p.id !== 'auto' && !p.paid)
+            .map((p) => p.models.map((m) => <option key={`${p.id}|${m.id}`} value={`${p.id}|${m.id}`}>{p.name} · {m.label}</option>))}
+        </select>
         {busy ? (
           <button type="button" aria-label="Stop" onClick={() => abort.current?.abort()} className="grid h-9 w-9 place-items-center rounded-lg bg-primary text-primary-fg">
             <Square className="h-4 w-4" />
@@ -118,12 +143,22 @@ export function GuestChatPage() {
     <div className="flex h-full bg-bg">
       <aside className="hidden w-64 shrink-0 flex-col gap-1 border-r border-border bg-bg-elevated p-3 md:flex">
         <Link to="/" className="mb-4 flex items-center gap-2 px-2 pt-1 text-lg font-semibold"><AuraMark size={26} /> AURA</Link>
-        <button type="button" onClick={() => setTurns([])} disabled={busy} className="flex items-center gap-2 rounded-xl border border-border bg-surface px-3 py-2 text-sm">
+        <button type="button" onClick={() => setActiveId(crypto.randomUUID())} disabled={busy} className="flex items-center gap-2 rounded-xl border border-border bg-surface px-3 py-2 text-sm">
           <Plus className="h-4 w-4" /> New chat
         </button>
         {['Chats', 'Projects', 'Research', 'Documents'].map((l) => (
           <Link key={l} to="/login" className="rounded-lg px-3 py-2 text-sm hover:bg-surface-2">{l}</Link>
         ))}
+        {chats.length > 0 && (
+          <div className="mt-3 min-h-0 overflow-y-auto">
+            <p className="px-3 pb-1 text-xs text-muted">Recents</p>
+            {chats.map((c) => (
+              <button key={c.id} type="button" disabled={busy} onClick={() => setActiveId(c.id)} className={`block w-full truncate rounded-lg px-3 py-2 text-left text-sm ${c.id === activeId ? 'bg-surface-2' : 'hover:bg-surface-2'}`}>
+                {c.title}
+              </button>
+            ))}
+          </div>
+        )}
         <div className="mt-auto flex flex-col gap-2 p-1">
           <Link to="/signup" className="rounded-lg bg-fg px-3 py-2 text-center text-sm font-medium text-bg">Sign up</Link>
           <Link to="/login" className="rounded-lg border border-border px-3 py-2 text-center text-sm">Log in</Link>

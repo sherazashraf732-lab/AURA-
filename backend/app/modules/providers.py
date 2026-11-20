@@ -8,7 +8,7 @@ Decision D-022: LiteLLM is deferred until a provider without an OpenAI-compatibl
 import json
 import time
 from collections.abc import Iterator
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Protocol
 
 import httpx
@@ -322,6 +322,41 @@ PROVIDERS.update(
             in_auto=False,
         ),
     }
+)
+
+
+class OllamaProvider(OpenAICompatibleProvider):
+    """Models running on the owner's own computer (Ollama). Only available when OLLAMA_URL is set,
+    so it never appears on the hosted site."""
+
+    def _key(self) -> str | None:
+        return "ollama" if get_settings().ollama_url else None
+
+    def _url(self) -> str:
+        return f"{get_settings().ollama_url.rstrip('/')}/v1"
+
+
+_ollama = _compat(
+    "ollama",
+    "Ollama (this computer)",
+    "",
+    "ollama_url",
+    "llama3.2:1b",
+    "Llama 3.2 1B (fastest)",
+    131_072,
+    "Runs locally; no limits and nothing leaves this computer.",
+    "Local model: data stays on this computer.",
+    in_auto=False,
+)
+PROVIDERS["ollama"] = OllamaProvider(
+    info=replace(
+        _ollama.info,
+        requires_consent=False,
+        models=(*_ollama.info.models, ModelInfo("llama3.2:3b", "Llama 3.2 3B", 131_072)),
+    ),
+    base_url="",
+    api_key_setting="ollama_url",
+    in_auto=False,
 )
 AUTO_ORDER = ["groq", "gemini", "cerebras", "mistral", "cloudflare", "openrouter", "huggingface"]
 
