@@ -100,7 +100,7 @@ export function GuestChatPage() {
       />
       <div className="mt-2 flex items-center gap-2">
         <AttachButton onText={(t) => setText((d) => t + d)} />
-        <span className="ml-auto rounded-lg border border-border px-2.5 py-1.5 text-sm text-muted">Auto (best available)</span>
+        <span className="ml-auto rounded-lg border border-border px-2.5 py-1.5 text-sm text-muted">Auto (best available) ▾</span>
         {busy ? (
           <button type="button" aria-label="Stop" onClick={() => abort.current?.abort()} className="grid h-9 w-9 place-items-center rounded-lg bg-primary text-primary-fg">
             <Square className="h-4 w-4" />

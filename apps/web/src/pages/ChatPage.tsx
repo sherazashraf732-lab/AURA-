@@ -55,7 +55,7 @@ function ModelPicker({ providers, value, onChange }: { providers: ProviderInfo[]
       {providers.filter((p) => p.available && p.id !== 'mock').map((p) =>
         p.models.map((m) => (
           <option key={`${p.id}|${m.id}`} value={`${p.id}|${m.id}`}>
-            {p.name} · {m.label}
+            {p.id === 'auto' ? 'Auto (best available)' : `${p.name} · ${m.label}`}
           </option>
         )),
       )}
