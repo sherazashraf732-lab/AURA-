@@ -8,3 +8,4 @@ __pycache__/
 .ruff_cache/
 tests/
 scripts_verify_link.py
+scripts_verify_account.py
