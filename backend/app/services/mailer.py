@@ -60,14 +60,33 @@ class SmtpMailer:
         msg = EmailMessage()
         msg["From"], msg["To"], msg["Subject"] = f"AURA <{self.sender}>", to, subject
         msg.set_content(body)
+        password = self.password.replace(" ", "")  # Google shows App Passwords with spaces
         try:
-            with smtplib.SMTP(self.host, self.port, timeout=15) as smtp:
-                smtp.starttls()
-                smtp.login(self.user, self.password)
-                smtp.send_message(msg)
+            self._deliver(msg, self.port, password)
+        except (TimeoutError, ConnectionError) as e:
+            if self.port == 465:
+                raise RuntimeError("email delivery failed") from e
+            # Many networks block port 587; fall back to implicit TLS on 465.
+            log.warning("smtp port %s unreachable, retrying on 465", self.port)
+            try:
+                self._deliver(msg, 465, password)
+            except (smtplib.SMTPException, OSError) as e2:
+                log.error("smtp send failed: %s", type(e2).__name__)
+                raise RuntimeError("email delivery failed") from e2
         except (smtplib.SMTPException, OSError) as e:
             log.error("smtp send failed: %s", type(e).__name__)
             raise RuntimeError("email delivery failed") from e
+
+    def _deliver(self, msg: EmailMessage, port: int, password: str) -> None:
+        if port == 465:
+            with smtplib.SMTP_SSL(self.host, port, timeout=15) as smtp:
+                smtp.login(self.user, password)
+                smtp.send_message(msg)
+        else:
+            with smtplib.SMTP(self.host, port, timeout=15) as smtp:
+                smtp.starttls()
+                smtp.login(self.user, password)
+                smtp.send_message(msg)
 
 
 def get_mailer() -> Mailer:
