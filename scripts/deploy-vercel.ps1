@@ -47,6 +47,7 @@ $envs = Read-EnvFile "$root\backend\.env"
 $neon = Read-EnvFile "$root\.env.local"
 if ($neon['DATABASE_URL']) { $envs['DATABASE_URL'] = $neon['DATABASE_URL'] }  # Neon, not the local DB
 if ($envs['DATABASE_URL'] -match 'localhost|127\.0\.0\.1') { throw 'No Neon DATABASE_URL found in .env.local' }
+$envs.Remove('OLLAMA_URL')  # Ollama runs on this laptop; the hosted site cannot reach it
 $envs['APP_ENV'] = 'production'
 $envs['APP_URL'] = $site
 $envs['CORS_ORIGINS'] = "[`"$site`",`"https://aura-2ic.pages.dev`"]"
