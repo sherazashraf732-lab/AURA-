@@ -21,7 +21,7 @@ function readCookie(name: string): string | undefined {
 const UNSAFE = new Set(['POST', 'PUT', 'PATCH', 'DELETE'])
 
 /** Make sure the CSRF cookie exists before a state-changing request (first visit, slow network). */
-async function ensureCsrf(force = false): Promise<void> {
+export async function ensureCsrf(force = false): Promise<void> {
   if (!force && readCookie('aura_csrf')) return
   await fetch('/api/v1/auth/csrf', { credentials: 'same-origin' })
 }

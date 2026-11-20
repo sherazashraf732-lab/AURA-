@@ -1,3 +1,4 @@
+import os
 import threading
 import time
 from collections import defaultdict, deque
@@ -38,6 +39,8 @@ limiter = SlidingWindowLimiter()
 
 
 def client_ip(request: Request) -> str:
+    if os.environ.get("VERCEL"):  # Vercel's edge sets x-real-ip itself; clients cannot spoof it
+        return request.headers.get("x-real-ip") or "unknown"
     return request.client.host if request.client else "unknown"
 
 

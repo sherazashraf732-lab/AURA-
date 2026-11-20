@@ -1,0 +1,23 @@
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from app.models.chat import Message
+from app.modules import providers
+from tests.conftest import Api
+
+
+def test_guest_chat_streams_and_stores_nothing(api: Api, db: Session, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    monkeypatch.setattr(providers.AutoProvider, "candidates", lambda self, t: ["mock"])
+    r = api.post("/guest/chat", {"messages": [{"role": "user", "content": "Salam, kya haal hai?"}]})
+    assert r.status_code == 200 and "event: done" in r.text and "event: delta" in r.text
+    assert db.scalar(select(func.count()).select_from(Message)) == 0
+
+
+def test_guest_chat_validates_and_rate_limits(api: Api) -> None:
+    bad = api.post("/guest/chat", {"messages": [{"role": "assistant", "content": "hi"}]})
+    assert bad.status_code == 422
+    codes = [
+        api.post("/guest/chat", {"messages": [{"role": "user", "content": "hi"}]}).status_code
+        for _ in range(7)
+    ]
+    assert codes[-1] == 429

@@ -11,6 +11,7 @@ import { ApiError } from '@/lib/api'
 import { Spinner } from '@/components/ui/card'
 
 // Route-level code splitting keeps the first load small on slow connections.
+const GuestChatPage = lazy(() => import('@/pages/GuestChatPage').then((m) => ({ default: m.GuestChatPage })))
 const ChatPage = lazy(() => import('@/pages/ChatPage').then((m) => ({ default: m.ChatPage })))
 const MemoryPage = lazy(() => import('@/pages/MemoryPage').then((m) => ({ default: m.MemoryPage })))
 const ProjectsPage = lazy(() => import('@/pages/ProjectsPage').then((m) => ({ default: m.ProjectsPage })))
@@ -53,6 +54,7 @@ export function AppRoutes() {
     <Suspense fallback={<div className="flex h-full items-center justify-center"><Spinner /></div>}>
     <Routes>
       <Route path="/" element={<LandingPage />} />
+      <Route path="/chat" element={<GuestChatPage />} />
       <Route path="/login" element={<LoginPage />} />
       <Route path="/signup" element={<SignupPage />} />
       <Route path="/verify-email" element={<VerifyEmailPage />} />

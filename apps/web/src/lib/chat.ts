@@ -1,4 +1,4 @@
-import { ApiError } from '@/lib/api'
+import { ApiError, ensureCsrf } from '@/lib/api'
 
 export interface Conversation {
   id: string
@@ -51,17 +51,31 @@ function csrf(): string {
 }
 
 /** POST a message and parse the Server-Sent Events stream incrementally. */
-export async function streamMessage(
+export function streamMessage(
   conversationId: string,
   content: string,
   onEvent: (e: StreamEvent) => void,
   signal: AbortSignal,
 ): Promise<void> {
-  const res = await fetch(`/api/v1/conversations/${conversationId}/messages`, {
+  return postSse(`/api/v1/conversations/${conversationId}/messages`, { content }, onEvent, signal)
+}
+
+/** Guest chat: no account, free models only, nothing stored on the server. */
+export function streamGuest(
+  messages: { role: 'user' | 'assistant'; content: string }[],
+  onEvent: (e: StreamEvent) => void,
+  signal: AbortSignal,
+): Promise<void> {
+  return postSse('/api/v1/guest/chat', { messages }, onEvent, signal)
+}
+
+async function postSse(url: string, body: unknown, onEvent: (e: StreamEvent) => void, signal: AbortSignal): Promise<void> {
+  await ensureCsrf()
+  const res = await fetch(url, {
     method: 'POST',
     credentials: 'same-origin',
     headers: { 'content-type': 'application/json', 'x-csrf-token': csrf() },
-    body: JSON.stringify({ content }),
+    body: JSON.stringify(body),
     signal,
   })
   if (!res.ok || !res.body) {

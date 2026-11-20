@@ -427,3 +427,36 @@ def stream_reply(user_id: UUID, conversation_id: UUID, text: str) -> Iterator[st
             )
     finally:
         db.close()
+
+
+def stream_guest(turns: list[tuple[str, str]]) -> Iterator[str]:
+    """Guest chat: free models only (auto), nothing is written to the database."""
+    text = turns[-1][1]
+    detection = language.resolve(text, None, None)
+    system = SYSTEM_PROMPT + "\n\n" + detection.reply_instruction()
+    # shortcut: keeps the newest ~24k tokens of the guest's own history; no summaries for guests.
+    picked: list[ChatMessage] = []
+    used = 0
+    for role, content in reversed(turns):
+        used += estimate_tokens(content)
+        if used > 24000 and picked:
+            break
+        picked.append(ChatMessage(role, content))
+    result = StreamResult()
+    yield _sse("meta", {"language": detection.language, "provider": "auto", "model": "auto"})
+    try:
+        for chunk in get_provider("auto").stream(
+            "auto", [ChatMessage("system", system), *reversed(picked)], result
+        ):
+            yield _sse("delta", {"text": chunk})
+    except AppError as e:
+        yield _sse("error", {"code": e.code, "message": e.message})
+        return
+    yield _sse(
+        "done",
+        {
+            "tokens_in": result.tokens_in,
+            "tokens_out": result.tokens_out,
+            "latency_ms": result.latency_ms,
+        },
+    )

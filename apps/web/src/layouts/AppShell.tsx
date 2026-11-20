@@ -144,7 +144,8 @@ export function AppShell() {
         <Spinner label="Loading workspace" />
       </div>
     )
-  if (!me) return <Navigate to="/login" replace />
+  // Visitors without an account can chat as guests; other modules need sign-in.
+  if (!me) return <Navigate to={location.pathname === '/app' || location.pathname.startsWith('/app/chat') ? '/chat' : '/login'} replace />
 
   return (
     <div className="aura-backdrop flex h-full">

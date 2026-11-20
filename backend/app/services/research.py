@@ -9,6 +9,7 @@ branching or human-in-the-loop interrupts are required.
 
 import json
 import logging
+import os
 import re
 import threading
 from collections.abc import Iterator
@@ -255,6 +256,9 @@ def start(run_id: UUID) -> None:
     """shortcut: in-process daemon thread; a run interrupted by an API restart is marked failed at
     the next startup. Upgrade to the procrastinate PostgreSQL queue (ADR-005) before running more
     than one API process."""
+    if os.environ.get("VERCEL"):
+        execute(run_id)  # serverless freezes after the response, so run inside the request
+        return
     threading.Thread(target=execute, args=(run_id,), daemon=True, name=f"agent-{run_id}").start()
 
 

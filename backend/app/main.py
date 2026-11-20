@@ -1,4 +1,5 @@
 import logging
+import os
 import threading
 import time
 from collections.abc import AsyncIterator
@@ -28,6 +29,10 @@ SECURITY_HEADERS = {
 
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+    if os.environ.get("VERCEL"):
+        # Serverless: no background threads survive a response; schedules need an external trigger.
+        yield
+        return
     recover_stuck_runs()  # in-process runs cannot survive a restart; mark them failed honestly
     stop = threading.Event()
     threading.Thread(target=scheduler_loop, args=(stop,), daemon=True, name="scheduler").start()

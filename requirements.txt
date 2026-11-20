@@ -1,0 +1,16 @@
+# Runtime deps for the Vercel Python function (mirror of backend/pyproject.toml).
+argon2-cffi>=25.1
+email-validator>=2.2
+fastapi>=0.165
+httpx>=0.28
+openpyxl>=3.1.5
+psycopg[binary]>=3.3
+pydantic>=2.14
+pydantic-settings>=2.16
+pypdf>=7.1
+python-docx>=1.2
+python-multipart>=0.0.20
+python-pptx>=1.0.2
+reportlab>=4.4
+sentry-sdk>=2.75
+sqlalchemy>=2.1

@@ -53,8 +53,14 @@ describe('AURA web shell', () => {
 
   it('protected routes redirect to sign in', async () => {
     mockFetch({ '/auth/me': null })
-    renderAt('/app')
+    renderAt('/app/settings')
     expect(await screen.findByRole('heading', { name: 'Welcome back' })).toBeInTheDocument()
+  })
+
+  it('visitors without an account land in guest chat', async () => {
+    mockFetch({ '/auth/me': null })
+    renderAt('/app')
+    expect(await screen.findByRole('heading', { name: 'Chat with AURA, no account needed' })).toBeInTheDocument()
   })
 
   it('sidebar only shows live modules', async () => {

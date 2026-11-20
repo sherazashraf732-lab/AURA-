@@ -1,0 +1,18 @@
+# Never upload secrets or local junk; Vercel env vars hold the keys.
+.env
+.env.*
+**/.env
+**/.env.*
+**/node_modules
+**/.venv
+**/__pycache__
+**/dist
+backend/tests
+backend/migrations
+specs
+docs
+PHASE_0
+PHASE_1
+templates
+configs
+*.log

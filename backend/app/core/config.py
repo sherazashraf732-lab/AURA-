@@ -10,7 +10,10 @@ class Settings(BaseSettings):
 
     # backend/.env, then the repo-root .env.local that `neon deploy` writes (later file wins).
     model_config = SettingsConfigDict(
-        env_file=(".env", "../.env.local"), env_file_encoding="utf-8", extra="ignore"
+        env_file=(".env", "../.env.local"),
+        env_file_encoding="utf-8",
+        extra="ignore",
+        str_strip_whitespace=True,  # values pasted into hosting dashboards often end in a newline
     )
 
     app_env: Literal["development", "test", "staging", "production"] = "development"

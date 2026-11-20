@@ -1,8 +1,9 @@
 import json
 from datetime import datetime
+from typing import Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Query, Request
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import delete, func, or_, select
@@ -10,6 +11,7 @@ from sqlalchemy import delete, func, or_, select
 from app.api.deps import CurrentUser, DbSession, VerifiedUser
 from app.core.config import get_settings
 from app.core.errors import AppError
+from app.core.ratelimit import enforce
 from app.database.session import utcnow
 from app.models.chat import Conversation, ConversationSummary, Message, UserMemory
 from app.modules.providers import PROVIDERS, get_provider, model_info
@@ -214,6 +216,29 @@ def send_message(
     svc.prepare_send(db, user, conv)
     return StreamingResponse(
         svc.stream_reply(user.id, conv.id, body.content),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )
+
+
+class GuestTurn(BaseModel):
+    role: Literal["user", "assistant"]
+    content: str = Field(min_length=1, max_length=20000)
+
+
+class GuestIn(BaseModel):
+    messages: list[GuestTurn] = Field(min_length=1, max_length=60)
+
+
+@router.post("/guest/chat")
+def guest_chat(body: GuestIn, request: Request) -> StreamingResponse:
+    """No account needed. Free models only; the chat is not stored on the server."""
+    if body.messages[-1].role != "user":
+        raise AppError("bad_request", "The last message must be from the user.", 422)
+    enforce(request, "guest-chat-min", 6, 60)
+    enforce(request, "guest-chat-day", 60, 86400)
+    return StreamingResponse(
+        svc.stream_guest([(m.role, m.content) for m in body.messages]),
         media_type="text/event-stream",
         headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
     )
