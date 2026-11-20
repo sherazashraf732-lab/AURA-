@@ -6,7 +6,11 @@
   "outputDirectory": "apps/web/dist",
   "regions": ["cle1"],
   "functions": {
-    "api/index.py": { "maxDuration": 300, "includeFiles": "backend/app/**" }
+    "api/index.py": {
+      "maxDuration": 300,
+      "includeFiles": "backend/app/**",
+      "excludeFiles": "{apps/**,node_modules/**,scripts/**,specs/**,docs/**,templates/**,configs/**,PHASE_*/**,backend/tests/**,backend/migrations/**,*.md}"
+    }
   },
   "rewrites": [
     { "source": "/api/:path*", "destination": "/api/index" },
