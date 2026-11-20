@@ -43,9 +43,9 @@ export function LandingPage() {
         </motion.p>
         <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.45 }} className="mt-8 flex justify-center gap-3">
           <Button asChild size="lg"><Link to={me ? '/app' : '/chat'}>{me ? 'Open workspace' : 'Start chatting, no sign-up'}</Link></Button>
-          {!me && <Button asChild size="lg" variant="ghost"><Link to="/signup">Create free account</Link></Button>}
+          {!me && <Button asChild size="lg" variant="ghost"><Link to="/signup">Create account</Link></Button>}
         </motion.div>
-        <p className="mt-3 text-xs text-muted">Public beta. Free usage limits apply; no payment details are ever requested.</p>
+        <p className="mt-3 text-xs text-muted">Created by Sheraz Ashraf</p>
         <p className="mt-2 text-xs"><Link className="text-muted hover:underline" to="/privacy">Privacy</Link> · <Link className="text-muted hover:underline" to="/terms">Terms</Link></p>
       </section>
       <section className="mx-auto grid max-w-6xl gap-4 px-4 pb-20 sm:grid-cols-2 lg:grid-cols-3">

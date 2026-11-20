@@ -94,7 +94,7 @@ function Schedules({ wf }: { wf: Workflow }) {
           <Button size="icon" variant="ghost" aria-label="Delete schedule" onClick={() => del.mutate(s.id)}><Trash2 className="h-4 w-4" /></Button>
         </div>
       ))}
-      <p className="text-xs text-muted">Minimum interval is 1 hour to protect the shared free model allowance. Scheduled runs pause at approval steps.</p>
+      <p className="text-xs text-muted">Minimum interval is 1 hour to keep the service fast for everyone. Scheduled runs pause at approval steps.</p>
     </Card>
   )
 }

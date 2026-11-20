@@ -1,46 +1,46 @@
 @import "tailwindcss";
 
-/* AURA design tokens. Dark (deep navy/graphite + violet/cyan) is the default; light is the accessible alternative. */
+/* AURA design tokens. Warm, calm palette: ivory light theme and charcoal dark theme with a terracotta accent. */
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
 :root,
 [data-theme="dark"] {
-  --bg: #070b17;
-  --bg-elevated: #0d1324;
-  --surface: #121a30;
-  --surface-2: #18223d;
-  --border: #243055;
-  --text: #eef1fb;
-  --text-muted: #9aa4c4;
-  --primary: #8b5cf6;
-  --primary-strong: #a78bfa;
+  --bg: #262624;
+  --bg-elevated: #2b2b29;
+  --surface: #30302e;
+  --surface-2: #3a3a37;
+  --border: #45443f;
+  --text: #ece9e1;
+  --text-muted: #a8a49a;
+  --primary: #d97757;
+  --primary-strong: #e08a6d;
   --primary-fg: #ffffff;
-  --accent: #22d3ee;
+  --accent: #d4a27f;
   --danger: #f87171;
   --success: #34d399;
   --warning: #fbbf24;
-  --ring: #a78bfa;
-  --glow: 0 0 0 1px rgb(139 92 246 / 0.35), 0 8px 32px -8px rgb(139 92 246 / 0.45);
+  --ring: #d97757;
+  --glow: 0 1px 2px rgb(0 0 0 / 0.3);
   color-scheme: dark;
 }
 
 [data-theme="light"] {
-  --bg: #f6f7fb;
-  --bg-elevated: #ffffff;
+  --bg: #f8f7f3;
+  --bg-elevated: #f1efe8;
   --surface: #ffffff;
-  --surface-2: #eef0f7;
-  --border: #d9ddea;
-  --text: #0f1424;
-  --text-muted: #4a5470;
-  --primary: #6d28d9;
-  --primary-strong: #5b21b6;
+  --surface-2: #efede6;
+  --border: #e4e1d7;
+  --text: #2b2a27;
+  --text-muted: #6f6b62;
+  --primary: #c96442;
+  --primary-strong: #b5583a;
   --primary-fg: #ffffff;
-  --accent: #0e7490;
+  --accent: #9c6b4e;
   --danger: #b91c1c;
   --success: #047857;
   --warning: #92400e;
-  --ring: #6d28d9;
-  --glow: 0 0 0 1px rgb(109 40 217 / 0.25), 0 8px 24px -12px rgb(109 40 217 / 0.35);
+  --ring: #c96442;
+  --glow: 0 1px 3px rgb(0 0 0 / 0.06);
   color-scheme: light;
 }
 
@@ -93,8 +93,6 @@ body {
 
 .aura-backdrop {
   background:
-    radial-gradient(60rem 40rem at 10% -10%, rgb(139 92 246 / 0.16), transparent 60%),
-    radial-gradient(50rem 30rem at 110% 10%, rgb(34 211 238 / 0.1), transparent 60%),
     var(--bg);
 }
 

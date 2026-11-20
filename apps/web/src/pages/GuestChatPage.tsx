@@ -76,10 +76,10 @@ export function GuestChatPage() {
       </header>
       <section className="mx-auto w-full max-w-3xl flex-1 overflow-y-auto px-4" aria-live="polite">
         {turns.length === 0 && (
-          <div className="py-16 text-center">
-            <h1 className="text-2xl font-semibold">Chat with AURA, no account needed</h1>
+          <div className="py-24 text-center">
+            <h1 className="font-serif text-4xl font-normal">Chat with AURA, no account needed</h1>
             <p className="mt-2 text-sm text-muted">
-              Free AI models. Guest chats stay only in this browser. Sign up to save history, use projects, documents and agents.
+              Guest chats stay only in this browser. Sign up to save history, use projects, documents and agents.
             </p>
           </div>
         )}
@@ -121,8 +121,9 @@ export function GuestChatPage() {
           )}
         </form>
         <p className="mt-2 text-xs text-muted">
-          Messages are sent to free third-party AI providers (Groq, Google Gemini and others) to get a reply. AI can be wrong.{' '}
-          <Link className="hover:underline" to="/privacy">Privacy</Link>
+          Messages are sent to third-party AI providers (Groq, Google Gemini and others) to get a reply. AI can be wrong.{' '}
+          <Link className="hover:underline" to="/privacy">Privacy</Link> · <Link className="hover:underline" to="/terms">Terms</Link> ·{' '}
+          <Link className="hover:underline" to="/cookies">Cookies</Link> · Created by Sheraz Ashraf
         </p>
       </footer>
     </main>

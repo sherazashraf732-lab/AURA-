@@ -55,3 +55,13 @@ export function TermsPage() {
     </Legal>
   )
 }
+
+export function CookiePage() {
+  return (
+    <Legal title="Cookie Policy">
+      <p>AURA uses only essential cookies. There are no advertising or tracking cookies.</p>
+      <p><strong>aura_session</strong> keeps you signed in (HTTP-only, removed when you sign out). <strong>aura_csrf</strong> protects your account from forged requests.</p>
+      <p>Your theme choice, the cookie notice and guest chats are stored in your browser's local storage. Clear your browser data to remove them.</p>
+    </Legal>
+  )
+}

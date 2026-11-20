@@ -90,7 +90,7 @@ describe('AURA web shell', () => {
   it('theme toggle switches the document theme', async () => {
     mockFetch({ '/auth/me': me })
     renderAt('/app')
-    await userEvent.click(await screen.findByRole('button', { name: 'Switch to light theme' }))
-    expect(document.documentElement.dataset.theme).toBe('light')
+    await userEvent.click(await screen.findByRole('button', { name: 'Switch to dark theme' }))
+    expect(document.documentElement.dataset.theme).toBe('dark')
   })
 })

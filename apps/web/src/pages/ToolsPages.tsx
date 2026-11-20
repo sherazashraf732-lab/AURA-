@@ -28,8 +28,8 @@ function ModelSelect({ value, onChange, label = 'Model' }: { value: string; onCh
   const providers = useQuery({ queryKey: ['models'], queryFn: () => api<ProviderInfo[]>('/models') })
   return (
     <select aria-label={label} value={value} onChange={(e) => onChange(e.target.value)} className="h-9 rounded-lg border border-border bg-surface px-2 text-sm">
-      {providers.data?.map((p) => p.models.map((m) => (
-        <option key={`${p.id}|${m.id}`} value={`${p.id}|${m.id}`} disabled={!p.available}>{p.name} · {m.label}{!p.available ? ' (not configured)' : ''}</option>
+      {providers.data?.filter((p) => p.available && p.id !== 'mock').map((p) => p.models.map((m) => (
+        <option key={`${p.id}|${m.id}`} value={`${p.id}|${m.id}`}>{p.name} · {m.label}</option>
       )))}
     </select>
   )
@@ -41,7 +41,7 @@ export function UsagePage() {
   const q = useQuery({ queryKey: ['usage'], queryFn: () => api<{ today: Record<string, number>; daily_limit_per_provider: number; demo_daily_limit: number; paid_usage_enabled: boolean }>('/usage/me') })
   return (
     <div className="pb-10">
-      <PageHeader title="Usage" subtitle="Requests you made today (UTC). Limits protect the shared free allowance." />
+      <PageHeader title="Usage" subtitle="Requests you made today (UTC). Daily limits keep the service fast for everyone." />
       <div className="grid max-w-3xl gap-4 px-4 md:px-8">
         {q.isPending ? <Spinner /> : null}
         {q.data ? (
@@ -114,7 +114,7 @@ export function SecurityPage() {
 type ArenaResult = { provider: string; model: string; served_by: string | null; output: string; error: string | null; latency_ms: number; tokens_in: number; tokens_out: number }
 export function ArenaPage() {
   const [prompt, setPrompt] = useState('')
-  const [models, setModels] = useState(['mock|aura-mock-1', 'mock|aura-mock-1'])
+  const [models, setModels] = useState(['auto|auto', 'auto|auto'])
   const run = useMutation({ mutationFn: () => api<{ results: ArenaResult[]; note: string }>('/arena', { json: { prompt, contenders: models.map(split) } }) })
   return (
     <div className="pb-10">
@@ -124,7 +124,7 @@ export function ArenaPage() {
           <Textarea rows={3} value={prompt} maxLength={8000} onChange={(e) => setPrompt(e.target.value)} aria-label="Prompt" placeholder="Prompt for all models…" />
           <div className="flex flex-wrap items-center gap-2">
             {models.map((m, i) => <ModelSelect key={i} label={`Model ${i + 1}`} value={m} onChange={(v) => setModels(models.map((x, j) => (j === i ? v : x)))} />)}
-            {models.length < 3 ? <Button size="sm" variant="secondary" onClick={() => setModels([...models, 'mock|aura-mock-1'])}>Add model</Button> : null}
+            {models.length < 3 ? <Button size="sm" variant="secondary" onClick={() => setModels([...models, 'auto|auto'])}>Add model</Button> : null}
             <Button className="ml-auto" disabled={!prompt.trim() || run.isPending} onClick={() => run.mutate()}>{run.isPending ? <Spinner label="Comparing" /> : 'Compare'}</Button>
           </div>
           <ErrorBox e={run.error} />
@@ -155,7 +155,7 @@ export function EvaluationPage() {
   const [name, setName] = useState('My test set')
   const [cases, setCases] = useState('What is 2+2? => 4\nCapital of Pakistan? => Islamabad')
   const [active, setActive] = useState<string | null>(null)
-  const [model, setModel] = useState('mock|aura-mock-1')
+  const [model, setModel] = useState('auto|auto')
   const parsed = cases.split('\n').map((l) => l.split('=>').map((s) => s.trim())).filter((p) => p.length === 2 && p[0] && p[1]).map(([input, expected]) => ({ input, expected }))
   const create = useMutation({ mutationFn: () => api<EvalSet>('/evaluations/datasets', { json: { name, cases: parsed } }), onSuccess: (s) => { void qc.invalidateQueries({ queryKey: ['evalsets'] }); setActive(s.id) } })
   const runs = useQuery({ queryKey: ['evalruns', active], queryFn: () => api<EvalRun[]>(`/evaluations/datasets/${active}/runs`), enabled: !!active })
@@ -194,9 +194,9 @@ export function EvaluationPage() {
 
 // ---------------- OCR / Vision / Audio ----------------
 const MEDIA = {
-  ocr: { title: 'OCR', sub: 'Extract text from an image. Images are re-encoded first, which removes hidden metadata such as location.', path: '/media/ocr', accept: 'image/*', engines: [['mock', 'Offline demo'], ['local', 'Tesseract (if installed)'], ['gemini', 'Google Gemini (free tier)']] },
-  vision: { title: 'Vision', sub: 'Ask a question about an image.', path: '/media/vision', accept: 'image/*', engines: [['mock', 'Offline demo'], ['gemini', 'Google Gemini (free tier)']] },
-  audio: { title: 'Audio', sub: 'Transcribe an audio file (mp3, wav, m4a, ogg, webm, flac).', path: '/media/transcribe', accept: 'audio/*', engines: [['mock', 'Offline demo'], ['groq', 'Groq Whisper (free tier)']] },
+  ocr: { title: 'OCR', sub: 'Extract text from an image. Images are re-encoded first, which removes hidden metadata such as location.', path: '/media/ocr', accept: 'image/*', engines: [['mock', 'Offline demo'], ['local', 'Tesseract (if installed)'], ['gemini', 'Google Gemini']] },
+  vision: { title: 'Vision', sub: 'Ask a question about an image.', path: '/media/vision', accept: 'image/*', engines: [['mock', 'Offline demo'], ['gemini', 'Google Gemini']] },
+  audio: { title: 'Audio', sub: 'Transcribe an audio file (mp3, wav, m4a, ogg, webm, flac).', path: '/media/transcribe', accept: 'audio/*', engines: [['mock', 'Offline demo'], ['groq', 'Groq Whisper']] },
 } as const
 export function MediaPage({ kind }: { kind: keyof typeof MEDIA }) {
   const cfg = MEDIA[kind]

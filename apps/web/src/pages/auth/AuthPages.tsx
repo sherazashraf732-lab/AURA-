@@ -89,7 +89,7 @@ export function SignupPage() {
     )
 
   return (
-    <AuthLayout title="Create your account" subtitle="Free during the beta. Usage limits apply.">
+    <AuthLayout title="Create your account" subtitle="Save your chats, projects and documents.">
       <form onSubmit={submit} className="space-y-4" noValidate>
         {error ? <Alert tone="error">{error}</Alert> : null}
         <Field label="Name" htmlFor="name">

@@ -78,7 +78,7 @@ export function ProjectDetailPage() {
     },
   })
   const newChat = useMutation({
-    mutationFn: () => api<Conversation>('/conversations', { json: { provider: 'mock', model: 'aura-mock-1', project_id: projectId } }),
+    mutationFn: () => api<Conversation>('/conversations', { json: { provider: 'auto', model: 'auto', project_id: projectId } }),
     onSuccess: (c) => nav(`/app/chat/${c.id}`),
   })
 

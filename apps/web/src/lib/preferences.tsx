@@ -31,7 +31,7 @@ function save(key: string, value: string) {
 }
 
 export function PreferencesProvider({ children }: { children: ReactNode }) {
-  const [theme, setTheme] = useState<Theme>(() => load('aura.theme', ['dark', 'light'], 'dark'))
+  const [theme, setTheme] = useState<Theme>(() => load('aura.theme', ['dark', 'light'], 'light'))
   const [motion, setMotion] = useState<MotionLevel>(() =>
     load('aura.motion', ['full', 'reduced', 'off'], 'full'),
   )

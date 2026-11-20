@@ -69,7 +69,7 @@ const VERDICT_LABEL: Record<string, string> = {
 export function NewRunPage({ kind }: { kind: Run['kind'] }) {
   const nav = useNavigate()
   const [text, setText] = useState('')
-  const [model, setModel] = useState('mock|aura-mock-1')
+  const [model, setModel] = useState('auto|auto')
   const providers = useQuery({ queryKey: ['models'], queryFn: () => api<ProviderInfo[]>('/models') })
   const runs = useQuery({ queryKey: ['runs', kind], queryFn: () => api<Run[]>(`/agent-runs?kind=${kind}`) })
   const create = useMutation({
@@ -105,11 +105,10 @@ export function NewRunPage({ kind }: { kind: Run['kind'] }) {
             />
             <div className="flex flex-wrap items-center gap-2">
               <select aria-label="Model" value={model} onChange={(e) => setModel(e.target.value)} className="h-9 rounded-lg border border-border bg-surface px-2 text-sm">
-                {providers.data?.map((p) =>
+                {providers.data?.filter((p) => p.available && p.id !== 'mock').map((p) =>
                   p.models.map((m) => (
-                    <option key={`${p.id}|${m.id}`} value={`${p.id}|${m.id}`} disabled={!p.available}>
+                    <option key={`${p.id}|${m.id}`} value={`${p.id}|${m.id}`}>
                       {p.name} · {m.label}
-                      {!p.available ? ' (not configured)' : ''}
                     </option>
                   )),
                 )}

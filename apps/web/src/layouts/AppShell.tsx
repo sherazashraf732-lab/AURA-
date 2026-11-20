@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router'
 import { AnimatePresence, motion } from 'motion/react'
 import * as Dialog from '@radix-ui/react-dialog'
-import { LogOut, Menu, Moon, Search, Sun, X } from 'lucide-react'
+import { LogOut, Menu, Moon, Search, Settings, Sun, X } from 'lucide-react'
 import { AuraMark } from '@/components/brand/AuraMark'
 import { Button } from '@/components/ui/button'
 import { Alert } from '@/components/ui/form'
@@ -149,11 +149,19 @@ export function AppShell() {
 
   return (
     <div className="aura-backdrop flex h-full">
-      <aside className="hidden w-64 shrink-0 flex-col border-r border-border bg-bg-elevated/70 p-4 backdrop-blur md:flex">
+      <aside className="hidden w-64 shrink-0 flex-col border-r border-border bg-bg-elevated p-4 md:flex">
         <div className="mb-6 flex items-center gap-2 px-2 font-semibold tracking-wide">
           <AuraMark size={30} /> AURA
         </div>
-        <NavItems />
+        <div className="min-h-0 flex-1 overflow-y-auto"><NavItems /></div>
+        <NavLink to="/app/settings" className="mt-3 flex items-center gap-2 rounded-lg p-2 text-sm hover:bg-surface-2" aria-label="Profile and settings">
+          <span className="grid h-8 w-8 place-items-center rounded-full bg-fg text-xs font-semibold text-bg">
+            {(me.display_name || me.email).slice(0, 2).toUpperCase()}
+          </span>
+          <span className="min-w-0 flex-1 truncate">{me.display_name || me.email}</span>
+          <Settings className="h-4 w-4 text-muted" aria-hidden />
+        </NavLink>
+        <p className="mt-2 px-2 text-[11px] text-muted">Created by Sheraz Ashraf</p>
       </aside>
 
       <Dialog.Root open={mobileNav} onOpenChange={setMobileNav}>
@@ -171,7 +179,7 @@ export function AppShell() {
       </Dialog.Root>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex h-14 items-center gap-2 border-b border-border bg-bg-elevated/60 px-4 backdrop-blur">
+        <header className="flex h-14 items-center gap-2 px-4">
           <Button variant="ghost" size="icon" className="md:hidden" aria-label="Open menu" onClick={() => setMobileNav(true)}>
             <Menu className="h-4 w-4" />
           </Button>

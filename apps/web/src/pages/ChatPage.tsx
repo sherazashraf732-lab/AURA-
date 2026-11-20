@@ -6,7 +6,7 @@ import * as Dialog from '@radix-ui/react-dialog'
 import { Archive, Download, Info, Pencil, Plus, Send, Square, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Alert, Input, Textarea } from '@/components/ui/form'
-import { Badge, EmptyState, Spinner } from '@/components/ui/card'
+import { EmptyState, Spinner } from '@/components/ui/card'
 import { api, ApiError } from '@/lib/api'
 import { useAuth } from '@/lib/auth'
 import { streamMessage, type ChatMessage, type Conversation, type ProviderInfo } from '@/lib/chat'
@@ -80,11 +80,10 @@ function ModelPicker({ providers, value, onChange }: { providers: ProviderInfo[]
       }}
       className="h-9 rounded-lg border border-border bg-surface px-2 text-sm"
     >
-      {providers.map((p) =>
+      {providers.filter((p) => p.available && p.id !== 'mock').map((p) =>
         p.models.map((m) => (
-          <option key={`${p.id}|${m.id}`} value={`${p.id}|${m.id}`} disabled={!p.available}>
+          <option key={`${p.id}|${m.id}`} value={`${p.id}|${m.id}`}>
             {p.name} · {m.label}
-            {!p.available ? ' (not configured)' : ''}
           </option>
         )),
       )}
@@ -131,7 +130,7 @@ function ChatView({ conversationId }: { conversationId?: string }) {
     enabled: !!conversationId,
   })
 
-  const selected = picked ?? (conv.data ? { provider: conv.data.provider, model: conv.data.model } : { provider: 'mock', model: 'aura-mock-1' })
+  const selected = picked ?? (conv.data ? { provider: conv.data.provider, model: conv.data.model } : { provider: 'auto', model: 'auto' })
   useEffect(() => {
     // Newer browsers return a Promise from scrollIntoView; an effect must return nothing.
     bottom.current?.scrollIntoView({ block: 'end' })
@@ -372,8 +371,7 @@ function ChatView({ conversationId }: { conversationId?: string }) {
             </form>
             {providerInfo ? (
               <p className="text-[11px] text-muted">
-                <Badge className="mr-1">{providerInfo.paid ? 'Paid' : 'Free tier'}</Badge>
-                {providerInfo.free_tier_note}
+                AURA can make mistakes. Check important information.
               </p>
             ) : null}
           </div>
