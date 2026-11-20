@@ -62,6 +62,8 @@ foreach ($name in $envs.Keys) {
 }
 
 Write-Host '4/5 Deploying (takes 2-4 minutes)...' -ForegroundColor Cyan
+Push-Location "$root\apps\web"; npm run build; $b = $LASTEXITCODE; Pop-Location
+if ($b -ne 0) { throw 'website build failed' }
 cmd /c "vercel deploy --prod --yes > `"$env:TEMP\aura-vercel-deploy.txt`" 2>&1"
 $code = $LASTEXITCODE
 Get-Content "$env:TEMP\aura-vercel-deploy.txt" | Select-Object -Last 15

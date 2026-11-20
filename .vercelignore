@@ -7,6 +7,8 @@
 **/.venv
 **/__pycache__
 **/dist
+!apps/web/dist
+!apps/web/dist/**
 backend/tests
 backend/migrations
 specs
