@@ -6,7 +6,12 @@ $root = Split-Path -Parent $PSScriptRoot
 $project = 'aura-ai-powerhouse'
 $site = "https://$project.vercel.app"
 Set-Location $root
-function Vc { npx --yes vercel@latest @args }
+# Use an installed CLI: 'npx vercel@latest' can hang for many minutes while downloading.
+if (-not (Get-Command vercel -ErrorAction SilentlyContinue)) {
+    Write-Host 'Installing the Vercel CLI (one time)...' -ForegroundColor Cyan
+    npm install -g vercel@latest --no-fund --no-audit
+}
+function Vc { vercel @args }
 
 function Read-EnvFile([string]$path) {
     $vars = [ordered]@{}
@@ -47,7 +52,7 @@ foreach ($name in $envs.Keys) {
     Vc env rm $name production --yes 2>$null | Out-Null
     $tmp = [IO.Path]::GetTempFileName()
     [IO.File]::WriteAllText($tmp, $envs[$name])  # no trailing newline in the stored value
-    cmd /c "npx --yes vercel@latest env add $name production < `"$tmp`"" 2>$null | Out-Null
+    cmd /c "vercel env add $name production < `"$tmp`"" 2>$null | Out-Null
     $code = $LASTEXITCODE
     Remove-Item $tmp -Force
     if ($code -ne 0) { throw "Could not save $name on Vercel" }
