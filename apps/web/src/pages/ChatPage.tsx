@@ -6,6 +6,7 @@ import * as Dialog from '@radix-ui/react-dialog'
 import { Archive, ArrowUp, Download, Info, Pencil, Square, Trash2 } from 'lucide-react'
 import { AuraMark } from '@/components/brand/AuraMark'
 import { AttachButton } from '@/components/AttachButton'
+import { Markdown } from '@/components/Markdown'
 import { Button } from '@/components/ui/button'
 import { Alert, Input } from '@/components/ui/form'
 import { api, ApiError } from '@/lib/api'
@@ -349,12 +350,12 @@ function ChatView({ conversationId }: { conversationId?: string }) {
                   <div
                     lang={m.language === 'ur' ? 'ur' : undefined}
                     className={cn(
-                      'max-w-[85%] whitespace-pre-wrap break-words rounded-2xl px-4 py-2.5 text-sm leading-relaxed',
-                      m.role === 'user' ? 'bg-surface-2' : '',
+                      'max-w-[85%] break-words rounded-2xl px-4 py-2.5 leading-relaxed',
+                      m.role === 'user' ? 'whitespace-pre-wrap bg-surface-2' : 'w-full',
                       m.status === 'error' && 'border-danger/50',
                     )}
                   >
-                    {m.content || (m.streaming ? <span className="inline-block h-4 w-2 animate-pulse bg-primary-strong align-middle" aria-label="AURA is typing" /> : <em className="text-muted">No reply</em>)}
+                    {m.role === 'assistant' && m.content ? <Markdown text={m.content} /> : m.content || (m.streaming ? <span className="inline-block h-4 w-2 animate-pulse bg-primary-strong align-middle" aria-label="AURA is typing" /> : <em className="text-muted">No reply</em>)}
                   </div>
                   <div className="flex gap-2 text-[11px] text-muted">
                     {m.language && LANG_LABEL[m.language] ? <span>{LANG_LABEL[m.language]}</span> : null}

@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 import { ArrowUp, Plus, Square } from 'lucide-react'
 import { AuraMark } from '@/components/brand/AuraMark'
 import { AttachButton } from '@/components/AttachButton'
+import { Markdown } from '@/components/Markdown'
 import { useQuery } from '@tanstack/react-query'
 import { api } from '@/lib/api'
 import { streamGuest, type ProviderInfo } from '@/lib/chat'
@@ -186,15 +187,17 @@ export function GuestChatPage() {
           </div>
         ) : (
           <>
-            <section className="mx-auto w-full max-w-3xl flex-1 overflow-y-auto px-4 pt-6" aria-live="polite">
+            <section className="w-full flex-1 overflow-y-auto" aria-live="polite">
+              <div className="mx-auto w-full max-w-3xl px-4 pt-6">
               {turns.map((t, i) => (
                 <div key={i} className={`my-4 flex ${t.role === 'user' ? 'justify-end' : 'justify-start'}`}>
-                  <div className={`max-w-[85%] whitespace-pre-wrap rounded-2xl px-4 py-2.5 leading-relaxed ${t.role === 'user' ? 'bg-surface-2' : ''}`}>
-                    {t.content || (busy ? '…' : '')}
+                  <div className={`max-w-[85%] rounded-2xl px-4 py-2.5 leading-relaxed ${t.role === 'user' ? 'whitespace-pre-wrap bg-surface-2' : 'w-full'}`}>
+                    {t.role === 'assistant' && t.content ? <Markdown text={t.content} /> : t.content || (busy ? '…' : '')}
                   </div>
                 </div>
               ))}
               <div ref={end} />
+              </div>
             </section>
             <div className="mx-auto w-full max-w-3xl px-4 pb-2">{composer}</div>
           </>
