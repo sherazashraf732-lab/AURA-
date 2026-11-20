@@ -1,6 +1,7 @@
 # One-time deploy of AURA to Vercel (free Hobby plan): website + API on one permanent link.
 # After this, nothing needs to run on this laptop. Secrets are read from local .env files and sent
 # straight to Vercel; they are never printed.
+Start-Transcript "$env:TEMP\aura-deploy-log.txt" -Force | Out-Null  # no secret values are ever printed
 $ErrorActionPreference = 'Continue'  # native tools write progress to stderr; exit codes are checked instead
 $root = Split-Path -Parent $PSScriptRoot
 $project = 'aura-ai-powerhouse'
@@ -25,7 +26,6 @@ function Read-EnvFile([string]$path) {
     return $vars
 }
 
-Start-Transcript "$env:TEMP\aura-deploy-log.txt" -Force | Out-Null  # no secret values are ever printed
 Write-Host '1/5 Vercel sign-in (a browser page may open: click Confirm / Allow there)...' -ForegroundColor Cyan
 Vc whoami
 if ($LASTEXITCODE -ne 0) {
