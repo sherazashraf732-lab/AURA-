@@ -1,3 +1,4 @@
+import os
 from logging.config import fileConfig
 
 from alembic import context
@@ -5,7 +6,7 @@ from sqlalchemy import engine_from_config, pool
 
 import app.api.v1.router  # noqa: F401  (registers tables defined next to their routes)
 import app.models  # noqa: F401  (registers all tables on Base.metadata)
-from app.core.config import get_settings
+from app.core.config import Settings, get_settings
 from app.database.session import Base
 
 config = context.config
@@ -13,7 +14,10 @@ if config.config_file_name is not None:
     fileConfig(config.config_file_name)
 
 # The URL always comes from settings/env, never from alembic.ini (keeps credentials out of Git).
-config.set_main_option("sqlalchemy.url", get_settings().database_url.replace("%", "%%"))
+# Neon: migrate over the direct (unpooled) URL when given, serve the app over the pooled one.
+_direct = os.environ.get("MIGRATION_DATABASE_URL")
+_url = Settings(database_url=_direct).database_url if _direct else get_settings().database_url
+config.set_main_option("sqlalchemy.url", _url.replace("%", "%%"))
 target_metadata = Base.metadata
 
 
