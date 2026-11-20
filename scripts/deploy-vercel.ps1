@@ -36,7 +36,9 @@ if ($LASTEXITCODE -ne 0) {
 
 Write-Host '2/5 Linking the project...' -ForegroundColor Cyan
 Vc project add $project 2>$null | Out-Null  # fine if it already exists
+$saved = Get-Content "$root\.env.local" -Raw -ErrorAction SilentlyContinue
 Vc link --yes --project $project
+if ($saved) { Set-Content "$root\.env.local" $saved -NoNewline -Encoding utf8 }  # 'vercel link' overwrites .env.local; keep the Neon URLs
 if (-not (Test-Path "$root\.vercel\project.json")) { $LASTEXITCODE = 1 }
 if ($LASTEXITCODE -ne 0) { throw 'vercel link failed' }
 
