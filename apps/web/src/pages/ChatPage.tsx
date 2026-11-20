@@ -5,6 +5,7 @@ import { AnimatePresence, motion } from 'motion/react'
 import * as Dialog from '@radix-ui/react-dialog'
 import { Archive, ArrowUp, Download, Info, Pencil, Square, Trash2 } from 'lucide-react'
 import { AuraMark } from '@/components/brand/AuraMark'
+import { AttachButton } from '@/components/AttachButton'
 import { Button } from '@/components/ui/button'
 import { Alert, Input } from '@/components/ui/form'
 import { api, ApiError } from '@/lib/api'
@@ -224,6 +225,8 @@ function ChatView({ conversationId }: { conversationId?: string }) {
         className="max-h-48 w-full resize-none bg-transparent px-1 text-base outline-none placeholder:text-muted"
       />
       <div className="mt-1 flex items-center justify-end gap-2">
+        <AttachButton onText={(t) => setDraft((d) => t + d)} />
+        <span className="flex-1" />
         {providers.data ? (
           <ModelPicker providers={providers.data} value={`${selected.provider}|${selected.model}`} onChange={(provider, model) => setSelected({ provider, model })} />
         ) : null}

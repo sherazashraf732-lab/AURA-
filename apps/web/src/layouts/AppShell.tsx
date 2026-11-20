@@ -199,6 +199,13 @@ export function AppShell() {
           <span className="min-w-0 flex-1 truncate">{me.display_name || me.email}</span>
           <Settings className="h-4 w-4 text-muted" aria-hidden />
         </NavLink>
+        <div className="mt-1 flex gap-1 px-1">
+          <Button variant="ghost" size="sm" onClick={() => setPalette(true)}><Search className="h-4 w-4" /> Search</Button>
+          <Button variant="ghost" size="icon" aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'} onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}>
+            {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+          </Button>
+          <Button variant="ghost" size="icon" aria-label="Sign out" onClick={() => void logout().then(() => nav('/login'))}><LogOut className="h-4 w-4" /></Button>
+        </div>
         <p className="mt-2 px-2 text-[11px] text-muted">Created by Sheraz Ashraf</p>
       </aside>
 
@@ -212,12 +219,13 @@ export function AppShell() {
             </Dialog.Title>
             <Dialog.Description className="sr-only">Main navigation</Dialog.Description>
             <NavItems onNavigate={() => setMobileNav(false)} />
+            <Button variant="ghost" className="mt-4 w-full justify-start" onClick={() => void logout().then(() => nav('/login'))}><LogOut className="h-4 w-4" /> Sign out</Button>
           </Dialog.Content>
         </Dialog.Portal>
       </Dialog.Root>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex h-14 items-center gap-2 px-4">
+        <header className="flex h-14 items-center gap-2 px-4 md:hidden">
           <Button variant="ghost" size="icon" className="md:hidden" aria-label="Open menu" onClick={() => setMobileNav(true)}>
             <Menu className="h-4 w-4" />
           </Button>
@@ -229,25 +237,7 @@ export function AppShell() {
             <Search className="h-4 w-4" aria-hidden /> Search
             <kbd className="ml-auto rounded border border-border px-1.5 text-[10px]">Ctrl K</kbd>
           </button>
-          <div className="ml-auto flex items-center gap-1">
-            <Button
-              variant="ghost"
-              size="icon"
-              aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
-              onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
-            >
-              {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-            </Button>
-            <span className="hidden px-2 text-sm text-muted sm:inline">{me.display_name}</span>
-            <Button
-              variant="ghost"
-              size="icon"
-              aria-label="Sign out"
-              onClick={() => void logout().then(() => nav('/login'))}
-            >
-              <LogOut className="h-4 w-4" />
-            </Button>
-          </div>
+          <span className="ml-auto flex items-center gap-2 font-semibold"><AuraMark size={22} /> AURA</span>
         </header>
         <VerifyBanner />
         <main id="main" className="min-h-0 flex-1 overflow-auto">

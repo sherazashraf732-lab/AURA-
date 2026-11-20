@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { ArrowUp, Plus, Square } from 'lucide-react'
 import { AuraMark } from '@/components/brand/AuraMark'
+import { AttachButton } from '@/components/AttachButton'
 import { streamGuest } from '@/lib/chat'
 
 type Turn = { role: 'user' | 'assistant'; content: string }
@@ -97,8 +98,9 @@ export function GuestChatPage() {
         placeholder="How can I help you today?"
         className="w-full resize-none bg-transparent text-base outline-none placeholder:text-muted"
       />
-      <div className="mt-2 flex items-center justify-between">
-        <span className="rounded-lg border border-border px-2.5 py-1 text-xs text-muted">Auto (best available)</span>
+      <div className="mt-2 flex items-center gap-2">
+        <AttachButton onText={(t) => setText((d) => t + d)} />
+        <span className="ml-auto rounded-lg border border-border px-2.5 py-1.5 text-sm text-muted">Auto (best available)</span>
         {busy ? (
           <button type="button" aria-label="Stop" onClick={() => abort.current?.abort()} className="grid h-9 w-9 place-items-center rounded-lg bg-primary text-primary-fg">
             <Square className="h-4 w-4" />

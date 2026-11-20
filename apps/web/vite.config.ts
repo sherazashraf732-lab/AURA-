@@ -10,7 +10,7 @@ export default defineConfig({
   server: {
     port: 5173,
     // Same-origin API in dev so session cookies + CSRF work exactly as in production.
-    proxy: { '/api': 'http://127.0.0.1:8000' },
+    proxy: { '/api': { target: process.env.AURA_API ?? 'http://127.0.0.1:8000', changeOrigin: true } },
   },
   test: {
     environment: 'jsdom',
