@@ -20,7 +20,7 @@ function Read-EnvFile([string]$path) {
     return $vars
 }
 
-Start-Transcript "$env:TEMPura-deploy-log.txt" -Force | Out-Null  # no secret values are ever printed
+Start-Transcript "$env:TEMP\aura-deploy-log.txt" -Force | Out-Null  # no secret values are ever printed
 Write-Host '1/5 Vercel sign-in (a browser page may open: click Confirm / Allow there)...' -ForegroundColor Cyan
 Vc whoami
 if ($LASTEXITCODE -ne 0) {
