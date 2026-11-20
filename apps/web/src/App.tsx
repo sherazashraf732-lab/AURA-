@@ -53,8 +53,7 @@ const queryClient = new QueryClient({
 
 /** Open straight into chat: the workspace when signed in, guest chat otherwise. */
 function Home() {
-  const { me, loading } = useAuth()
-  if (loading) return null
+  const { me } = useAuth()
   return me ? <Navigate to="/app/chat" replace /> : <GuestChatPage />
 }
 

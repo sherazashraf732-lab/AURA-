@@ -134,7 +134,7 @@ export function GuestChatPage() {
 
         {turns.length === 0 ? (
           <div className="flex flex-1 flex-col items-center justify-center px-4">
-            <h1 className="mb-7 font-serif text-3xl font-normal md:text-4xl"><span className="text-primary">✺</span> {greeting()}</h1>
+            <h1 className="mb-7 flex items-center gap-3 font-serif text-3xl font-normal md:text-4xl"><AuraMark size={36} /> {greeting()}</h1>
             <div className="w-full max-w-2xl">{composer}</div>
             <div className="mt-4 flex flex-wrap justify-center gap-2">
               {CHIPS.map(([label, prompt]) => (
