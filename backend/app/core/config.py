@@ -29,7 +29,7 @@ class Settings(BaseSettings):
     # Safety defaults (spec: no paid usage unless explicitly enabled by the owner).
     allow_paid_provider_usage: bool = False
     global_daily_spend_limit: float = 0
-    default_user_daily_request_limit: int = 20
+    default_user_daily_request_limit: int = 100_000
     max_upload_mb: int = 20
     max_concurrent_jobs_per_user: int = 2
 
@@ -45,7 +45,7 @@ class Settings(BaseSettings):
     tavily_api_key: SecretStr | None = None
     exa_api_key: SecretStr | None = None
     # Shared free-tier protection: total AURA requests per provider per UTC day.
-    provider_daily_request_cap: int = 500
+    provider_daily_request_cap: int = 100_000
 
     sentry_dsn: SecretStr | None = None  # optional error monitoring (Sentry free plan)
 

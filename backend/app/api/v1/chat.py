@@ -241,8 +241,7 @@ def guest_chat(body: GuestIn, request: Request) -> StreamingResponse:
     if p is None or body.provider == "mock" or p.info.paid or not p.configured():
         raise AppError("unknown_provider", "This model is not available.", 400)
     model_info(p, body.model)
-    enforce(request, "guest-chat-min", 6, 60)
-    enforce(request, "guest-chat-day", 60, 86400)
+    enforce(request, "guest-chat-min", 20, 60)  # anti-flood only; no daily cap
     return StreamingResponse(
         svc.stream_guest([(m.role, m.content) for m in body.messages], body.provider, body.model),
         media_type="text/event-stream",

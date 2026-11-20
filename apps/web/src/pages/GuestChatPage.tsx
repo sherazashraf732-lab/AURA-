@@ -102,6 +102,7 @@ export function GuestChatPage() {
       <textarea
         ref={input}
         aria-label="Message"
+        dir="auto"
         rows={2}
         value={text}
         onChange={(e) => setText(e.target.value)}
@@ -191,7 +192,7 @@ export function GuestChatPage() {
               <div className="mx-auto w-full max-w-3xl px-4 pt-6">
               {turns.map((t, i) => (
                 <div key={i} className={`my-4 flex ${t.role === 'user' ? 'justify-end' : 'justify-start'}`}>
-                  <div className={`max-w-[85%] rounded-2xl px-4 py-2.5 leading-relaxed ${t.role === 'user' ? 'whitespace-pre-wrap bg-surface-2' : 'w-full'}`}>
+                  <div dir="auto" className={`max-w-[85%] rounded-2xl px-4 py-2.5 leading-relaxed ${t.role === 'user' ? 'whitespace-pre-wrap bg-surface-2' : 'w-full'}`}>
                     {t.role === 'assistant' && t.content ? <Markdown text={t.content} /> : t.content || (busy ? '…' : '')}
                   </div>
                 </div>

@@ -30,6 +30,6 @@ def test_guest_chat_validates_and_rate_limits(api: Api, monkeypatch) -> None:  #
     assert bad.status_code == 422
     codes = [
         api.post("/guest/chat", {"messages": [{"role": "user", "content": "hi"}]}).status_code
-        for _ in range(7)
+        for _ in range(21)
     ]
     assert codes[-1] == 429

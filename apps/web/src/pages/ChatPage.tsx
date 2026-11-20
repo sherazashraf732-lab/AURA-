@@ -217,6 +217,7 @@ function ChatView({ conversationId }: { conversationId?: string }) {
     <form onSubmit={submit} className="rounded-2xl border border-border bg-surface p-3 shadow-sm focus-within:border-muted/60">
       <textarea
         aria-label="Message"
+        dir="auto"
         placeholder="How can I help you today?"
         rows={2}
         maxLength={20000}
