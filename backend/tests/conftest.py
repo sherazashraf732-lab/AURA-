@@ -17,6 +17,7 @@ for _k in ("GEMINI", "GROQ", "OPENROUTER", "MISTRAL", "CEREBRAS", "HUGGINGFACE",
     os.environ[f"{_k}_API_KEY"] = ""
 os.environ["CLOUDFLARE_API_TOKEN"] = ""
 os.environ["SENTRY_DSN"] = ""
+os.environ["SMTP_HOST"] = ""
 
 from fastapi.testclient import TestClient  # noqa: E402
 from sqlalchemy import select, text  # noqa: E402

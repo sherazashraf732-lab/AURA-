@@ -1,4 +1,6 @@
 import logging
+import smtplib
+from email.message import EmailMessage
 from typing import Protocol
 
 import httpx
@@ -42,10 +44,44 @@ class ResendMailer:
             raise RuntimeError("email delivery failed")
 
 
+class SmtpMailer:
+    """Plain SMTP with STARTTLS (Gmail: about 500 messages/day on a personal account)."""
+
+    def __init__(self, host: str, port: int, user: str, password: str, sender: str) -> None:
+        self.host, self.port, self.user, self.password, self.sender = (
+            host,
+            port,
+            user,
+            password,
+            sender,
+        )
+
+    def send(self, db: Session, to: str, subject: str, body: str) -> None:
+        msg = EmailMessage()
+        msg["From"], msg["To"], msg["Subject"] = f"AURA <{self.sender}>", to, subject
+        msg.set_content(body)
+        try:
+            with smtplib.SMTP(self.host, self.port, timeout=15) as smtp:
+                smtp.starttls()
+                smtp.login(self.user, self.password)
+                smtp.send_message(msg)
+        except (smtplib.SMTPException, OSError) as e:
+            log.error("smtp send failed: %s", type(e).__name__)
+            raise RuntimeError("email delivery failed") from e
+
+
 def get_mailer() -> Mailer:
     s = get_settings()
+    if s.smtp_host and s.smtp_user and s.smtp_password:
+        return SmtpMailer(
+            s.smtp_host,
+            s.smtp_port,
+            s.smtp_user,
+            s.smtp_password.get_secret_value(),
+            s.mail_from or s.smtp_user,
+        )
     if s.resend_api_key and s.mail_from:
         return ResendMailer(s.resend_api_key.get_secret_value(), s.mail_from)
     if s.is_production:
-        raise RuntimeError("RESEND_API_KEY and MAIL_FROM are required in production")
+        raise RuntimeError("Configure SMTP_* or RESEND_API_KEY + MAIL_FROM in production")
     return OutboxMailer()

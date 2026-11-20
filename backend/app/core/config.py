@@ -47,6 +47,11 @@ class Settings(BaseSettings):
 
     resend_api_key: SecretStr | None = None
     mail_from: str | None = None
+    # SMTP (e.g. Gmail: smtp.gmail.com, port 587, your address, a Google App Password)
+    smtp_host: str | None = None
+    smtp_port: int = 587
+    smtp_user: str | None = None
+    smtp_password: SecretStr | None = None
     bootstrap_admin_email: str | None = None  # first user with this email becomes admin
 
     session_ttl_hours: int = 24 * 7

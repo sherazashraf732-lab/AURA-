@@ -175,3 +175,43 @@ def test_profile_update(db: Session) -> None:
         and me["memory_enabled"] is False
     )
     assert api.patch("/auth/me", {"language_override": "fr"}).status_code == 422
+
+
+def test_smtp_mailer_sends_with_starttls(monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    from app.services import mailer
+
+    sent: dict[str, object] = {}
+
+    class FakeSMTP:
+        def __init__(self, host, port, timeout):  # type: ignore[no-untyped-def]
+            sent["host"] = (host, port)
+
+        def __enter__(self):  # type: ignore[no-untyped-def]
+            return self
+
+        def __exit__(self, *a):  # type: ignore[no-untyped-def]
+            return False
+
+        def starttls(self) -> None:
+            sent["tls"] = True
+
+        def login(self, u, p) -> None:  # type: ignore[no-untyped-def]
+            sent["login"] = u
+
+        def send_message(self, m) -> None:  # type: ignore[no-untyped-def]
+            sent["to"], sent["subject"] = m["To"], m["Subject"]
+
+    monkeypatch.setattr(mailer.smtplib, "SMTP", FakeSMTP)
+    mailer.SmtpMailer("smtp.gmail.com", 587, "me@gmail.com", "pw", "me@gmail.com").send(
+        None,
+        "t@example.com",
+        "Verify",
+        "link",  # type: ignore[arg-type]
+    )
+    assert sent == {
+        "host": ("smtp.gmail.com", 587),
+        "tls": True,
+        "login": "me@gmail.com",
+        "to": "t@example.com",
+        "subject": "Verify",
+    }
