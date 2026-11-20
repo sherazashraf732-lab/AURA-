@@ -60,8 +60,10 @@ foreach ($name in $envs.Keys) {
 }
 
 Write-Host '4/5 Deploying (takes 2-4 minutes)...' -ForegroundColor Cyan
-Vc deploy --prod --yes
-if ($LASTEXITCODE -ne 0) { throw 'vercel deploy failed' }
+cmd /c "vercel deploy --prod --yes > `"$env:TEMP\aura-vercel-deploy.txt`" 2>&1"
+$code = $LASTEXITCODE
+Get-Content "$env:TEMP\aura-vercel-deploy.txt" | Select-Object -Last 15
+if ($code -ne 0) { throw 'vercel deploy failed (details saved for Claude)' }
 
 Write-Host '5/5 Checking the live site...' -ForegroundColor Cyan
 $ok = $false
