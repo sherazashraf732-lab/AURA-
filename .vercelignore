@@ -18,3 +18,9 @@ PHASE_1
 templates
 configs
 *.log
+.local
+.git
+**/.wrangler
+**/.pytest_cache
+**/.ruff_cache
+**/.mypy_cache
