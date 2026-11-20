@@ -1,11 +1,11 @@
 import { CookieNotice } from '@/components/CookieNotice'
 import { lazy, Suspense } from 'react'
-import { BrowserRouter, Route, Routes } from 'react-router'
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { AuthProvider } from '@/lib/auth'
 import { PreferencesProvider } from '@/lib/preferences'
 import { AppShell } from '@/layouts/AppShell'
-import { LandingPage } from '@/pages/LandingPage'
+import { useAuth } from '@/lib/auth'
 import { DashboardPage, ModulesPage, NotFoundPage, SettingsPage } from '@/pages/AppPages'
 import { ForgotPasswordPage, LoginPage, ResetPasswordPage, SignupPage, VerifyEmailPage } from '@/pages/auth/AuthPages'
 import { ApiError } from '@/lib/api'
@@ -51,11 +51,18 @@ const queryClient = new QueryClient({
   },
 })
 
+/** Open straight into chat: the workspace when signed in, guest chat otherwise. */
+function Home() {
+  const { me, loading } = useAuth()
+  if (loading) return null
+  return me ? <Navigate to="/app/chat" replace /> : <GuestChatPage />
+}
+
 export function AppRoutes() {
   return (
     <Suspense fallback={<div className="flex h-full items-center justify-center"><Spinner /></div>}>
     <Routes>
-      <Route path="/" element={<LandingPage />} />
+      <Route path="/" element={<Home />} />
       <Route path="/chat" element={<GuestChatPage />} />
       <Route path="/login" element={<LoginPage />} />
       <Route path="/signup" element={<SignupPage />} />

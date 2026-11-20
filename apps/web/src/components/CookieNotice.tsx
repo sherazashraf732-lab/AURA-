@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
-import { Button } from '@/components/ui/button'
 
 const KEY = 'aura_cookie_ok'
 
@@ -15,25 +14,22 @@ export function CookieNotice() {
   })
   if (!open) return null
   return (
-    <div role="dialog" aria-label="Cookies" className="fixed bottom-4 right-4 z-50 w-[min(22rem,calc(100%-2rem))] rounded-xl border border-border bg-surface p-4 text-sm shadow-lg">
-      <p className="mb-1 font-semibold">Cookies</p>
-      <p className="text-muted">We use only essential cookies to keep you signed in and secure. No tracking or ads.</p>
-      <div className="mt-3 flex gap-2">
-        <Button
-          size="sm"
-          onClick={() => {
-            try {
-              localStorage.setItem(KEY, '1')
-            } catch {
-              /* private mode */
-            }
-            setOpen(false)
-          }}
-        >
-          OK
-        </Button>
-        <Button asChild size="sm" variant="ghost"><Link to="/cookies">Learn more</Link></Button>
-      </div>
+    <div role="region" aria-label="Cookies" className="fixed inset-x-0 bottom-0 z-50 flex items-center justify-center gap-3 border-t border-border bg-surface px-4 py-2 text-xs text-muted">
+      <span>AURA uses essential cookies only. <Link className="underline" to="/cookies">Cookie Policy</Link></span>
+      <button
+        type="button"
+        className="rounded-md bg-fg px-3 py-1 font-medium text-bg"
+        onClick={() => {
+          try {
+            localStorage.setItem(KEY, '1')
+          } catch {
+            /* private mode */
+          }
+          setOpen(false)
+        }}
+      >
+        OK
+      </button>
     </div>
   )
 }

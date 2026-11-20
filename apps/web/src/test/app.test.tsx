@@ -47,8 +47,8 @@ describe('AURA web shell', () => {
   it('landing page offers sign up when signed out', async () => {
     mockFetch({ '/auth/me': null })
     renderAt('/')
-    expect(await screen.findByRole('heading', { name: 'Your AI Powerhouse' })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Join the beta' })).toHaveAttribute('href', '/signup')
+    expect(await screen.findByRole('heading', { name: /Good (morning|afternoon|evening)/ })).toBeInTheDocument()
+    expect(screen.getAllByRole('link', { name: 'Sign up' })[0]).toHaveAttribute('href', '/signup')
   })
 
   it('protected routes redirect to sign in', async () => {
@@ -60,7 +60,7 @@ describe('AURA web shell', () => {
   it('visitors without an account land in guest chat', async () => {
     mockFetch({ '/auth/me': null })
     renderAt('/app')
-    expect(await screen.findByRole('heading', { name: 'Chat with AURA, no account needed' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: /Good (morning|afternoon|evening)/ })).toBeInTheDocument()
   })
 
   it('sidebar only shows live modules', async () => {

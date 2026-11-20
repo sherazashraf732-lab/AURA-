@@ -1,12 +1,18 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
+import { ArrowUp, Plus, Square } from 'lucide-react'
 import { AuraMark } from '@/components/brand/AuraMark'
-import { Button } from '@/components/ui/button'
-import { Alert, Textarea } from '@/components/ui/form'
 import { streamGuest } from '@/lib/chat'
 
 type Turn = { role: 'user' | 'assistant'; content: string }
-const KEY = 'aura_guest_chat' // kept only in this browser; never sent to the server for storage
+const KEY = 'aura_guest_chat' // kept only in this browser; never stored on the server
+
+const CHIPS: [string, string][] = [
+  ['✎ Write', 'Help me write '],
+  ['⌕ Research', 'Research and explain '],
+  ['{ } Code', 'Write code that '],
+  ['▤ Analyze data', 'Analyze this data: '],
+]
 
 function load(): Turn[] {
   try {
@@ -16,6 +22,11 @@ function load(): Turn[] {
   }
 }
 
+function greeting(): string {
+  const h = new Date().getHours()
+  return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening'
+}
+
 export function GuestChatPage() {
   const [turns, setTurns] = useState<Turn[]>(load)
   const [text, setText] = useState('')
@@ -23,6 +34,7 @@ export function GuestChatPage() {
   const [error, setError] = useState('')
   const abort = useRef<AbortController | null>(null)
   const end = useRef<HTMLDivElement>(null)
+  const input = useRef<HTMLTextAreaElement>(null)
 
   useEffect(() => {
     try {
@@ -62,70 +74,100 @@ export function GuestChatPage() {
     }
   }
 
-  return (
-    <main className="aura-backdrop flex h-full flex-col">
-      <header className="mx-auto flex w-full max-w-3xl items-center justify-between px-4 py-3">
-        <Link to="/" className="flex items-center gap-2 font-semibold"><AuraMark size={28} /> AURA</Link>
-        <nav className="flex gap-2">
-          {turns.length > 0 && (
-            <Button variant="ghost" onClick={() => setTurns([])} disabled={busy}>New chat</Button>
-          )}
-          <Button asChild variant="ghost"><Link to="/login">Sign in</Link></Button>
-          <Button asChild><Link to="/signup">Sign up to save chats</Link></Button>
-        </nav>
-      </header>
-      <section className="mx-auto w-full max-w-3xl flex-1 overflow-y-auto px-4" aria-live="polite">
-        {turns.length === 0 && (
-          <div className="py-24 text-center">
-            <h1 className="font-serif text-4xl font-normal">Chat with AURA, no account needed</h1>
-            <p className="mt-2 text-sm text-muted">
-              Guest chats stay only in this browser. Sign up to save history, use projects, documents and agents.
-            </p>
-          </div>
-        )}
-        {turns.map((t, i) => (
-          <div key={i} className={`my-3 flex ${t.role === 'user' ? 'justify-end' : 'justify-start'}`}>
-            <div className={`max-w-[85%] whitespace-pre-wrap rounded-2xl px-4 py-2 ${t.role === 'user' ? 'bg-primary text-primary-fg' : 'border border-border bg-surface'}`}>
-              {t.content || (busy ? '…' : '')}
-            </div>
-          </div>
-        ))}
-        <div ref={end} />
-      </section>
-      <footer className="mx-auto w-full max-w-3xl px-4 pb-4">
-        {error && <Alert tone="error">{error}</Alert>}
-        <form
-          className="mt-2 flex gap-2"
-          onSubmit={(e) => {
+  const composer = (
+    <form
+      className="w-full rounded-2xl border border-border bg-surface p-4 shadow-sm"
+      onSubmit={(e) => {
+        e.preventDefault()
+        void send()
+      }}
+    >
+      <textarea
+        ref={input}
+        aria-label="Message"
+        rows={2}
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' && !e.shiftKey) {
             e.preventDefault()
             void send()
-          }}
-        >
-          <Textarea
-            aria-label="Message"
-            rows={2}
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' && !e.shiftKey) {
-                e.preventDefault()
-                void send()
-              }
-            }}
-            placeholder="Type a message (English or Roman Urdu)…"
-          />
-          {busy ? (
-            <Button type="button" variant="ghost" onClick={() => abort.current?.abort()}>Stop</Button>
-          ) : (
-            <Button type="submit" disabled={!text.trim()}>Send</Button>
-          )}
-        </form>
-        <p className="mt-2 text-xs text-muted">
-          Messages are sent to third-party AI providers (Groq, Google Gemini and others) to get a reply. AI can be wrong.{' '}
-          <Link className="hover:underline" to="/privacy">Privacy</Link> · <Link className="hover:underline" to="/terms">Terms</Link> ·{' '}
-          <Link className="hover:underline" to="/cookies">Cookies</Link> · Created by Sheraz Ashraf
-        </p>
-      </footer>
-    </main>
+          }
+        }}
+        placeholder="How can I help you today?"
+        className="w-full resize-none bg-transparent text-base outline-none placeholder:text-muted"
+      />
+      <div className="mt-2 flex items-center justify-between">
+        <span className="rounded-lg border border-border px-2.5 py-1 text-xs text-muted">Auto (best available)</span>
+        {busy ? (
+          <button type="button" aria-label="Stop" onClick={() => abort.current?.abort()} className="grid h-9 w-9 place-items-center rounded-lg bg-primary text-primary-fg">
+            <Square className="h-4 w-4" />
+          </button>
+        ) : (
+          <button type="submit" aria-label="Send" disabled={!text.trim()} className="grid h-9 w-9 place-items-center rounded-lg bg-primary text-primary-fg disabled:opacity-40">
+            <ArrowUp className="h-4 w-4" />
+          </button>
+        )}
+      </div>
+    </form>
+  )
+
+  return (
+    <div className="flex h-full bg-bg">
+      <aside className="hidden w-64 shrink-0 flex-col gap-1 border-r border-border bg-bg-elevated p-3 md:flex">
+        <Link to="/" className="mb-4 flex items-center gap-2 px-2 pt-1 text-lg font-semibold"><AuraMark size={26} /> AURA</Link>
+        <button type="button" onClick={() => setTurns([])} disabled={busy} className="flex items-center gap-2 rounded-xl border border-border bg-surface px-3 py-2 text-sm">
+          <Plus className="h-4 w-4" /> New chat
+        </button>
+        <div className="mt-auto flex flex-col gap-2 p-1">
+          <Link to="/signup" className="rounded-lg bg-fg px-3 py-2 text-center text-sm font-medium text-bg">Sign up</Link>
+          <Link to="/login" className="rounded-lg border border-border px-3 py-2 text-center text-sm">Log in</Link>
+          <p className="mt-1 px-1 text-[11px] text-muted">Created by Sheraz Ashraf</p>
+        </div>
+      </aside>
+
+      <main className="relative flex min-w-0 flex-1 flex-col">
+        <header className="flex items-center justify-between px-4 py-3 md:hidden">
+          <Link to="/" className="flex items-center gap-2 font-semibold"><AuraMark size={24} /> AURA</Link>
+          <Link to="/login" className="rounded-lg border border-border px-3 py-1.5 text-sm">Log in</Link>
+        </header>
+
+        {turns.length === 0 ? (
+          <div className="flex flex-1 flex-col items-center justify-center px-4">
+            <h1 className="mb-7 font-serif text-3xl font-normal md:text-4xl"><span className="text-primary">✺</span> {greeting()}</h1>
+            <div className="w-full max-w-2xl">{composer}</div>
+            <div className="mt-4 flex flex-wrap justify-center gap-2">
+              {CHIPS.map(([label, prompt]) => (
+                <button key={label} type="button" onClick={() => { setText(prompt); input.current?.focus() }} className="rounded-full border border-border bg-surface px-3 py-1.5 text-sm text-muted hover:text-fg">
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+        ) : (
+          <>
+            <section className="mx-auto w-full max-w-3xl flex-1 overflow-y-auto px-4 pt-6" aria-live="polite">
+              {turns.map((t, i) => (
+                <div key={i} className={`my-4 flex ${t.role === 'user' ? 'justify-end' : 'justify-start'}`}>
+                  <div className={`max-w-[85%] whitespace-pre-wrap rounded-2xl px-4 py-2.5 leading-relaxed ${t.role === 'user' ? 'bg-surface-2' : ''}`}>
+                    {t.content || (busy ? '…' : '')}
+                  </div>
+                </div>
+              ))}
+              <div ref={end} />
+            </section>
+            <div className="mx-auto w-full max-w-3xl px-4 pb-2">{composer}</div>
+          </>
+        )}
+
+        <div className="mx-auto w-full max-w-3xl px-4">
+          {error && <p role="alert" className="mb-1 text-center text-sm text-danger">{error}</p>}
+        </div>
+        <footer className="pb-3 text-center text-xs text-muted">
+          Created by Sheraz Ashraf · <Link className="hover:underline" to="/privacy">Privacy Policy</Link> ·{' '}
+          <Link className="hover:underline" to="/terms">Terms of Service</Link> · <Link className="hover:underline" to="/cookies">Cookie Policy</Link> · AURA can make mistakes. Check important info.
+        </footer>
+      </main>
+    </div>
   )
 }
