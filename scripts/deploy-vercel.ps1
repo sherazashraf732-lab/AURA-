@@ -20,13 +20,19 @@ function Read-EnvFile([string]$path) {
     return $vars
 }
 
-Write-Host '1/5 Vercel sign-in...' -ForegroundColor Cyan
-Vc whoami 2>$null | Out-Null
-if ($LASTEXITCODE -ne 0) { Vc login; if ($LASTEXITCODE -ne 0) { throw 'Vercel login failed' } }
+Start-Transcript "$env:TEMPura-deploy-log.txt" -Force | Out-Null  # no secret values are ever printed
+Write-Host '1/5 Vercel sign-in (a browser page may open: click Confirm / Allow there)...' -ForegroundColor Cyan
+Vc whoami
+if ($LASTEXITCODE -ne 0) {
+    Vc login
+    Vc whoami
+    if ($LASTEXITCODE -ne 0) { throw 'Vercel sign-in did not finish. Run this again and approve the sign-in in the browser.' }
+}
 
 Write-Host '2/5 Linking the project...' -ForegroundColor Cyan
 Vc project add $project 2>$null | Out-Null  # fine if it already exists
 Vc link --yes --project $project
+if (-not (Test-Path "$root\.vercel\project.json")) { $LASTEXITCODE = 1 }
 if ($LASTEXITCODE -ne 0) { throw 'vercel link failed' }
 
 Write-Host '3/5 Saving settings and keys on Vercel (values are not shown)...' -ForegroundColor Cyan
