@@ -214,7 +214,7 @@ function ChatView({ conversationId }: { conversationId?: string }) {
 
   const empty = !conversationId && messages.length === 0
   const composer = (
-    <form onSubmit={submit} className="rounded-2xl border border-border bg-surface p-3 shadow-sm">
+    <form onSubmit={submit} className="rounded-2xl border border-border bg-surface p-3 shadow-sm focus-within:border-muted/60">
       <textarea
         aria-label="Message"
         placeholder="How can I help you today?"
@@ -223,7 +223,7 @@ function ChatView({ conversationId }: { conversationId?: string }) {
         value={draft}
         onChange={(e) => setDraft(e.target.value)}
         onKeyDown={onKey}
-        className="max-h-48 w-full resize-none bg-transparent px-1 text-base outline-none placeholder:text-muted"
+        className="max-h-48 w-full resize-none bg-transparent px-1 text-base outline-none focus:outline-none focus-visible:outline-none focus-visible:ring-0 placeholder:text-muted"
       />
       <div className="mt-1 flex items-center justify-end gap-2">
         <AttachButton onText={(t) => setDraft((d) => t + d)} />

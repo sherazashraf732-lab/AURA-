@@ -83,6 +83,10 @@ body {
   outline: 2px solid var(--ring);
   outline-offset: 2px;
 }
+/* The chat box shows focus on its card border instead of a box around the text. */
+textarea[aria-label="Message"]:focus-visible {
+  outline: none;
+}
 
 /* Urdu (Arabic script) text renders right-to-left with a suitable font. */
 [lang="ur"] {

@@ -93,7 +93,7 @@ export function GuestChatPage() {
 
   const composer = (
     <form
-      className="w-full rounded-2xl border border-border bg-surface p-4 shadow-sm"
+      className="w-full rounded-2xl border border-border bg-surface p-4 shadow-sm focus-within:border-muted/60"
       onSubmit={(e) => {
         e.preventDefault()
         void send()
@@ -112,7 +112,7 @@ export function GuestChatPage() {
           }
         }}
         placeholder="How can I help you today?"
-        className="w-full resize-none bg-transparent text-base outline-none placeholder:text-muted"
+        className="w-full resize-none bg-transparent text-base outline-none focus:outline-none focus-visible:outline-none focus-visible:ring-0 placeholder:text-muted"
       />
       <div className="mt-2 flex items-center gap-2">
         <AttachButton onText={(t) => setText((d) => t + d)} />
