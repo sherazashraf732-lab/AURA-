@@ -8,9 +8,9 @@ $project = 'aura-ai-powerhouse'
 $site = "https://$project.vercel.app"
 Set-Location $root
 # Use an installed CLI: 'npx vercel@latest' can hang for many minutes while downloading.
-if (-not (Get-Command vercel -ErrorAction SilentlyContinue)) {
+if (-not ((vercel --version 2>$null) -match '^4[89]\.')) {
     Write-Host 'Installing the Vercel CLI (one time)...' -ForegroundColor Cyan
-    npm install -g vercel@44 --no-fund --no-audit  # newer CLIs download a large binary that stalls here
+    npm install -g vercel@48 --no-fund --no-audit  # newer CLIs download a large binary that stalls here
 }
 function Vc { vercel @args }
 
