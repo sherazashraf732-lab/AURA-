@@ -14,11 +14,13 @@ export function CookieNotice() {
   })
   if (!open) return null
   return (
-    <div role="region" aria-label="Cookies" className="fixed inset-x-0 bottom-0 z-50 flex items-center justify-center gap-3 border-t border-border bg-surface px-4 py-2 text-xs text-muted">
-      <span>AURA uses essential cookies only. <Link className="underline" to="/cookies">Cookie Policy</Link></span>
+    <div role="region" aria-label="Cookies" className="fixed bottom-4 right-4 z-50 w-[min(22rem,calc(100%-2rem))] rounded-xl border border-border bg-surface p-4 text-sm shadow-lg">
+      <p className="mb-1 font-semibold">Cookies</p>
+      <p className="text-muted">We use only essential cookies to keep you signed in and secure. No tracking or ads.</p>
+      <div className="mt-3 flex gap-2">
       <button
         type="button"
-        className="rounded-md bg-fg px-3 py-1 font-medium text-bg"
+        className="rounded-lg bg-fg px-3 py-1.5 font-medium text-bg"
         onClick={() => {
           try {
             localStorage.setItem(KEY, '1')
@@ -28,8 +30,10 @@ export function CookieNotice() {
           setOpen(false)
         }}
       >
-        OK
+        Accept
       </button>
+      <Link to="/cookies" className="rounded-lg border border-border px-3 py-1.5">Learn more</Link>
+      </div>
     </div>
   )
 }

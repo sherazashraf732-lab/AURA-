@@ -3,10 +3,10 @@ import { useNavigate, useParams } from 'react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { AnimatePresence, motion } from 'motion/react'
 import * as Dialog from '@radix-ui/react-dialog'
-import { Archive, Download, Info, Pencil, Plus, Send, Square, Trash2 } from 'lucide-react'
+import { Archive, ArrowUp, Download, Info, Pencil, Square, Trash2 } from 'lucide-react'
+import { AuraMark } from '@/components/brand/AuraMark'
 import { Button } from '@/components/ui/button'
-import { Alert, Input, Textarea } from '@/components/ui/form'
-import { EmptyState, Spinner } from '@/components/ui/card'
+import { Alert, Input } from '@/components/ui/form'
 import { api, ApiError } from '@/lib/api'
 import { useAuth } from '@/lib/auth'
 import { streamMessage, type ChatMessage, type Conversation, type ProviderInfo } from '@/lib/chat'
@@ -39,35 +39,6 @@ function ConsentDialog({ provider, onAccept, onCancel }: { provider: ProviderInf
   )
 }
 
-function ConversationList({ activeId }: { activeId?: string }) {
-  const nav = useNavigate()
-  const [q, setQ] = useState('')
-  const list = useQuery({
-    queryKey: ['conversations', q],
-    queryFn: () => api<Conversation[]>(`/conversations${q ? `?q=${encodeURIComponent(q)}` : ''}`),
-  })
-  return (
-    <div className="flex h-full flex-col gap-3">
-      <Button onClick={() => nav('/app/chat')} className="w-full"><Plus className="h-4 w-4" /> New chat</Button>
-      <Input placeholder="Search chats" aria-label="Search chats" value={q} onChange={(e) => setQ(e.target.value)} />
-      <ul className="min-h-0 flex-1 space-y-1 overflow-auto" aria-label="Chats">
-        {list.isPending ? <li><Spinner /></li> : null}
-        {list.data?.length === 0 ? <li className="px-2 text-sm text-muted">{q ? 'No matches.' : 'No chats yet.'}</li> : null}
-        {list.data?.map((c) => (
-          <li key={c.id}>
-            <button
-              type="button"
-              onClick={() => nav(`/app/chat/${c.id}`)}
-              className={cn('w-full truncate rounded-lg px-3 py-2 text-left text-sm', c.id === activeId ? 'bg-primary/15 text-fg' : 'text-muted hover:bg-surface-2 hover:text-fg')}
-            >
-              {c.title}
-            </button>
-          </li>
-        ))}
-      </ul>
-    </div>
-  )
-}
 
 function ModelPicker({ providers, value, onChange }: { providers: ProviderInfo[]; value: string; onChange: (provider: string, model: string) => void }) {
   return (
@@ -102,6 +73,18 @@ export function ChatPage() {
   const { conversationId } = useParams()
   // Remount per conversation so local streaming state never leaks between chats.
   return <ChatView key={conversationId ?? 'new'} conversationId={conversationId} />
+}
+
+const CHIPS: [string, string][] = [
+  ['✎ Write', 'Help me write '],
+  ['⌕ Research', 'Research and explain '],
+  ['{ } Code', 'Write code that '],
+  ['▤ Analyze data', 'Analyze this data: '],
+]
+
+function greeting(): string {
+  const h = new Date().getHours()
+  return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening'
 }
 
 function ChatView({ conversationId }: { conversationId?: string }) {
@@ -227,13 +210,41 @@ function ChatView({ conversationId }: { conversationId?: string }) {
     ...live,
   ]
 
+  const empty = !conversationId && messages.length === 0
+  const composer = (
+    <form onSubmit={submit} className="rounded-2xl border border-border bg-surface p-3 shadow-sm">
+      <textarea
+        aria-label="Message"
+        placeholder="How can I help you today?"
+        rows={2}
+        maxLength={20000}
+        value={draft}
+        onChange={(e) => setDraft(e.target.value)}
+        onKeyDown={onKey}
+        className="max-h-48 w-full resize-none bg-transparent px-1 text-base outline-none placeholder:text-muted"
+      />
+      <div className="mt-1 flex items-center justify-end gap-2">
+        {providers.data ? (
+          <ModelPicker providers={providers.data} value={`${selected.provider}|${selected.model}`} onChange={(provider, model) => setSelected({ provider, model })} />
+        ) : null}
+        {streaming ? (
+          <Button type="button" variant="secondary" size="icon" aria-label="Stop generating" onClick={() => abort.current?.abort()}>
+            <Square className="h-4 w-4" />
+          </Button>
+        ) : (
+          <Button type="submit" size="icon" aria-label="Send" disabled={!draft.trim()}>
+            <ArrowUp className="h-4 w-4" />
+          </Button>
+        )}
+      </div>
+    </form>
+  )
+
   return (
     <div className="flex h-full">
-      <aside className="hidden w-72 shrink-0 border-r border-border p-4 lg:block">
-        <ConversationList activeId={conversationId} />
-      </aside>
       <section className="flex min-w-0 flex-1 flex-col">
-        <div className="flex flex-wrap items-center gap-2 border-b border-border px-4 py-2">
+        {conversationId ? (
+        <div className="flex flex-wrap items-center gap-2 px-4 py-2">
           {renaming && conv.data ? (
             <form
               className="flex gap-2"
@@ -256,9 +267,6 @@ function ChatView({ conversationId }: { conversationId?: string }) {
             </Button>
           ) : null}
           <div className="ml-auto flex items-center gap-1">
-            {providers.data ? (
-              <ModelPicker providers={providers.data} value={`${selected.provider}|${selected.model}`} onChange={(provider, model) => setSelected({ provider, model })} />
-            ) : null}
             {conversationId ? (
               <>
                 <Button variant="ghost" size="icon" aria-label="Rename chat" onClick={() => setRenaming(true)}><Pencil className="h-4 w-4" /></Button>
@@ -303,16 +311,30 @@ function ChatView({ conversationId }: { conversationId?: string }) {
             ) : null}
           </div>
         </div>
+        ) : null}
 
+        {empty ? (
+          <div className="flex flex-1 flex-col items-center justify-center px-4">
+            <h1 className="mb-7 flex items-center gap-3 text-center font-serif text-3xl font-normal md:text-4xl">
+              <AuraMark size={36} /> {greeting()}{me?.display_name ? `, ${me.display_name.split(' ')[0]}` : ''}
+            </h1>
+            <div className="w-full max-w-2xl space-y-2">
+              {error ? <Alert tone="error">{error}</Alert> : null}
+              {composer}
+            </div>
+            <div className="mt-4 flex flex-wrap justify-center gap-2">
+              {CHIPS.map(([label, prompt]) => (
+                <button key={label} type="button" onClick={() => setDraft(prompt)} className="rounded-full border border-border bg-surface px-3 py-1.5 text-sm text-muted hover:text-fg">
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+        ) : (
+        <>
         <div className="min-h-0 flex-1 overflow-auto px-4 py-6" aria-live="polite">
           <div className="mx-auto flex max-w-3xl flex-col gap-4">
             {conv.isError ? <Alert tone="error">This chat could not be loaded.</Alert> : null}
-            {messages.length === 0 && !conv.isPending ? (
-              <EmptyState title="Start a conversation">
-                Write in English, اردو or Roman Urdu. AURA replies in the same language.
-                {selected.provider === 'mock' ? <p className="mt-2">You are using the offline demo model: replies are canned, not real AI.</p> : null}
-              </EmptyState>
-            ) : null}
             <AnimatePresence initial={false}>
               {messages.map((m) => (
                 <motion.div
@@ -325,7 +347,7 @@ function ChatView({ conversationId }: { conversationId?: string }) {
                     lang={m.language === 'ur' ? 'ur' : undefined}
                     className={cn(
                       'max-w-[85%] whitespace-pre-wrap break-words rounded-2xl px-4 py-2.5 text-sm leading-relaxed',
-                      m.role === 'user' ? 'bg-primary text-primary-fg' : 'border border-border bg-surface',
+                      m.role === 'user' ? 'bg-surface-2' : '',
                       m.status === 'error' && 'border-danger/50',
                     )}
                   >
@@ -344,38 +366,16 @@ function ChatView({ conversationId }: { conversationId?: string }) {
           </div>
         </div>
 
-        <div className="border-t border-border p-4">
+        <div className="px-4 pb-4">
           <div className="mx-auto max-w-3xl space-y-2">
             {notice ? <Alert tone="info">{notice}</Alert> : null}
             {error ? <Alert tone="error">{error}</Alert> : null}
-            <form onSubmit={submit} className="flex items-end gap-2">
-              <Textarea
-                aria-label="Message"
-                placeholder="Message AURA… (Enter to send, Shift+Enter for a new line)"
-                rows={2}
-                maxLength={20000}
-                value={draft}
-                onChange={(e) => setDraft(e.target.value)}
-                onKeyDown={onKey}
-                className="max-h-48 min-h-12 resize-y"
-              />
-              {streaming ? (
-                <Button type="button" variant="secondary" size="icon" aria-label="Stop generating" onClick={() => abort.current?.abort()}>
-                  <Square className="h-4 w-4" />
-                </Button>
-              ) : (
-                <Button type="submit" size="icon" aria-label="Send" disabled={!draft.trim()}>
-                  <Send className="h-4 w-4" />
-                </Button>
-              )}
-            </form>
-            {providerInfo ? (
-              <p className="text-[11px] text-muted">
-                AURA can make mistakes. Check important information.
-              </p>
-            ) : null}
+            {composer}
+            <p className="text-center text-[11px] text-muted">AURA can make mistakes. Check important information.</p>
           </div>
         </div>
+        </>
+        )}
       </section>
       {consentFor ? (
         <ConsentDialog

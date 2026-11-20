@@ -2,7 +2,9 @@ import { useEffect, useMemo, useState } from 'react'
 import { Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router'
 import { AnimatePresence, motion } from 'motion/react'
 import * as Dialog from '@radix-ui/react-dialog'
-import { LogOut, Menu, Moon, Search, Settings, Sun, X } from 'lucide-react'
+import { LogOut, Menu, Moon, Plus, Search, Settings, Sun, X } from 'lucide-react'
+import { useQuery } from '@tanstack/react-query'
+import type { Conversation } from '@/lib/chat'
 import { AuraMark } from '@/components/brand/AuraMark'
 import { Button } from '@/components/ui/button'
 import { Alert } from '@/components/ui/form'
@@ -12,6 +14,28 @@ import { MODULES } from '@/lib/modules'
 import { usePreferences } from '@/lib/preferences'
 import { api } from '@/lib/api'
 import { cn } from '@/lib/utils'
+
+const PRIMARY: [string, string][] = [
+  ['Chats', '/app/chat'],
+  ['Projects', '/app/projects'],
+  ['Research', '/app/research'],
+  ['Documents', '/app/documents'],
+]
+
+function Recents() {
+  const list = useQuery({ queryKey: ['conversations', ''], queryFn: () => api<Conversation[]>('/conversations') })
+  if (!list.data?.length) return null
+  return (
+    <div className="pt-3">
+      <p className="px-3 pb-1 text-xs text-muted">Recents</p>
+      {list.data.slice(0, 12).map((c) => (
+        <NavLink key={c.id} to={`/app/chat/${c.id}`} className={({ isActive }) => cn('block truncate rounded-lg px-3 py-2 text-sm', isActive ? 'bg-surface-2' : 'hover:bg-surface-2')}>
+          {c.title}
+        </NavLink>
+      ))}
+    </div>
+  )
+}
 
 function NavItems({ onNavigate }: { onNavigate?: () => void }) {
   const { me } = useAuth()
@@ -153,7 +177,21 @@ export function AppShell() {
         <div className="mb-6 flex items-center gap-2 px-2 font-semibold tracking-wide">
           <AuraMark size={30} /> AURA
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto"><NavItems /></div>
+        <div className="min-h-0 flex-1 space-y-1 overflow-y-auto">
+          <NavLink to="/app/chat" end className="mb-2 flex items-center gap-2 rounded-xl border border-border bg-surface px-3 py-2 text-sm">
+            <Plus className="h-4 w-4" aria-hidden /> New chat
+          </NavLink>
+          {PRIMARY.map(([label, to]) => (
+            <NavLink key={to} to={to} className={({ isActive }) => cn('block rounded-lg px-3 py-2 text-sm', isActive ? 'bg-surface-2' : 'hover:bg-surface-2')}>
+              {label}
+            </NavLink>
+          ))}
+          <Recents />
+          <details className="pt-2">
+            <summary className="cursor-pointer px-3 py-1 text-xs text-muted">More tools</summary>
+            <div className="mt-1"><NavItems /></div>
+          </details>
+        </div>
         <NavLink to="/app/settings" className="mt-3 flex items-center gap-2 rounded-lg p-2 text-sm hover:bg-surface-2" aria-label="Profile and settings">
           <span className="grid h-8 w-8 place-items-center rounded-full bg-fg text-xs font-semibold text-bg">
             {(me.display_name || me.email).slice(0, 2).toUpperCase()}
