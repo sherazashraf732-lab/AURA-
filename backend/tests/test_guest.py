@@ -33,3 +33,15 @@ def test_guest_chat_validates_and_rate_limits(api: Api, monkeypatch) -> None:  #
         for _ in range(21)
     ]
     assert codes[-1] == 429
+
+
+def test_chat_file_builds_xlsx_for_guests(api: Api) -> None:
+    body = {
+        "format": "xlsx",
+        "content": {
+            "title": "Budget",
+            "sections": [{"table": {"columns": ["Item", "Cost"], "rows": [["Rent", "1200"]]}}],
+        },
+    }
+    r = api.post("/documents/chat-file", body)
+    assert r.status_code == 200 and r.content[:2] == b"PK"

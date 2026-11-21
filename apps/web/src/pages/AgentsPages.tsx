@@ -105,10 +105,10 @@ export function NewRunPage({ kind }: { kind: Run['kind'] }) {
             />
             <div className="flex flex-wrap items-center gap-2">
               <select aria-label="Model" value={model} onChange={(e) => setModel(e.target.value)} className="h-9 rounded-lg border border-border bg-surface px-2 text-sm">
-                {providers.data?.filter((p) => p.available && p.id !== 'mock').map((p) =>
+                {providers.data?.filter((p) => p.available && p.id === 'auto').map((p) =>
                   p.models.map((m) => (
                     <option key={`${p.id}|${m.id}`} value={`${p.id}|${m.id}`}>
-                      {p.name} · {m.label}
+                      {m.label}
                     </option>
                   )),
                 )}

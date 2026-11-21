@@ -123,10 +123,9 @@ export function GuestChatPage() {
           onChange={(e) => setChoice(e.target.value)}
           className="ml-auto h-9 rounded-lg border border-border bg-surface px-2 text-sm text-muted"
         >
-          <option value="auto|auto">Auto (best available)</option>
-          {providers.data
-            ?.filter((p) => p.available && p.id !== 'mock' && p.id !== 'auto' && !p.paid)
-            .map((p) => p.models.map((m) => <option key={`${p.id}|${m.id}`} value={`${p.id}|${m.id}`}>{p.name} · {m.label}</option>))}
+          {(providers.data?.find((p) => p.id === 'auto')?.models ?? [{ id: 'auto', label: 'Auto' }]).map((m) => (
+            <option key={m.id} value={`auto|${m.id}`}>{m.label}</option>
+          ))}
         </select>
         {busy ? (
           <button type="button" aria-label="Stop" onClick={() => abort.current?.abort()} className="grid h-9 w-9 place-items-center rounded-lg bg-primary text-primary-fg">
@@ -177,8 +176,7 @@ export function GuestChatPage() {
         {turns.length === 0 ? (
           <div className="flex flex-1 flex-col items-center justify-center px-4">
             <h1 className="mb-7 flex items-center gap-3 font-serif text-3xl font-normal md:text-4xl"><AuraMark size={36} /> {greeting()}</h1>
-            <div className="w-full max-w-2xl">{composer}</div>
-            <div className="mt-4 flex flex-wrap justify-center gap-2">
+            <div className="flex flex-wrap justify-center gap-2">
               {CHIPS.map(([label, prompt]) => (
                 <button key={label} type="button" onClick={() => { setText(prompt); input.current?.focus() }} className="rounded-full border border-border bg-surface px-3 py-1.5 text-sm text-muted hover:text-fg">
                   {label}
@@ -200,9 +198,10 @@ export function GuestChatPage() {
               <div ref={end} />
               </div>
             </section>
-            <div className="mx-auto w-full max-w-3xl px-4 pb-2">{composer}</div>
           </>
         )}
+        {/* One fixed place for the message box, on phone and desktop alike. */}
+        <div className="mx-auto w-full max-w-3xl px-4 pb-2">{composer}</div>
 
         <div className="mx-auto w-full max-w-3xl px-4">
           {error && <p role="alert" className="mb-1 text-center text-sm text-danger">{error}</p>}

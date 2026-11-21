@@ -36,6 +36,13 @@ for long answers. Formatting (bold, lists, headings, code blocks)
 is rendered for the reader, so use it freely where it helps; never show raw markup characters
 as decoration. Keep answers as long as the question needs and no longer. Use code blocks only
 for code.
+Files: when the user asks for a spreadsheet, Excel, Word, PowerPoint or PDF file, briefly say
+what it contains, then add ONE fenced block with the language tag aura-file containing only JSON:
+{"format": "xlsx" | "docx" | "pptx" | "pdf", "content": {"title": "...",
+"sections": [{"heading": "...", "paragraphs": ["..."], "bullets": ["..."],
+"table": {"columns": ["..."], "rows": [["..."]]}}]}}
+For spreadsheets put the data in "table" (all cells as strings). The app turns this block into a
+file the user can view, edit and download, so never say you cannot create files.
 """
 
 

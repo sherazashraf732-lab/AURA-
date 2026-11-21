@@ -18,6 +18,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.api.deps import CurrentUser, DbSession, VerifiedUser
+from app.core.config import get_settings
 from app.core.errors import AppError
 from app.database.session import utcnow
 from app.models.identity import User
@@ -53,8 +54,8 @@ Step = Annotated[LlmStep | ApprovalStep | TemplateStep, Field(discriminator="typ
 class WorkflowIn(BaseModel):
     name: str = Field(min_length=1, max_length=120)
     steps: list[Step] = Field(min_length=1, max_length=20)
-    provider: str = "mock"
-    model: str = "aura-mock-1"
+    provider: str = Field(default_factory=lambda: get_settings().default_provider)
+    model: str = Field(default_factory=lambda: get_settings().default_model)
 
 
 class WorkflowOut(BaseModel):

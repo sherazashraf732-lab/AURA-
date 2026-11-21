@@ -28,8 +28,8 @@ router = APIRouter(tags=["agents"])
 class RunIn(BaseModel):
     kind: Literal["research", "fact_check"]
     text: str = Field(min_length=3, max_length=2000)
-    provider: str = "mock"
-    model: str = "aura-mock-1"
+    provider: str = Field(default_factory=lambda: get_settings().default_provider)
+    model: str = Field(default_factory=lambda: get_settings().default_model)
     search_provider: str | None = None
     project_id: UUID | None = None
 

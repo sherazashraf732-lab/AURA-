@@ -6,6 +6,7 @@ from fastapi import APIRouter
 from pydantic import BaseModel, Field
 
 from app.api.deps import DbSession, VerifiedUser
+from app.core.config import get_settings
 from app.modules import language
 from app.services import chat as chat_svc
 from app.services.llm import complete
@@ -31,8 +32,8 @@ class AssistIn(BaseModel):
     code: str = Field(default="", max_length=60_000)
     notes: str = Field(default="", max_length=4000)
     language: str = Field(default="", max_length=40)
-    provider: str = "mock"
-    model: str = "aura-mock-1"
+    provider: str = Field(default_factory=lambda: get_settings().default_provider)
+    model: str = Field(default_factory=lambda: get_settings().default_model)
 
 
 @router.post("/assist")

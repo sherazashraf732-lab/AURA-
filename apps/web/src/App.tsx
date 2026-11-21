@@ -72,7 +72,8 @@ export function AppRoutes() {
       <Route path="/cookies" element={<CookiePage />} />
       <Route path="/terms" element={<TermsPage />} />
       <Route path="/app" element={<AppShell />}>
-        <Route index element={<DashboardPage />} />
+        <Route index element={<Navigate to="/app/chat" replace />} />
+        <Route path="tools" element={<DashboardPage />} />
         <Route path="settings" element={<SettingsPage />} />
         <Route path="modules" element={<ModulesPage />} />
         <Route path="chat" element={<ChatPage />} />

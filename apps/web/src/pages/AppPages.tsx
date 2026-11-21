@@ -27,7 +27,7 @@ export function DashboardPage() {
   const live = MODULES.filter((m) => m.status === 'live' && m.id !== 'dashboard' && m.id !== 'modules' && (!m.adminOnly || me?.role === 'admin'))
   return (
     <div className="pb-10">
-      <PageHeader title={`Welcome, ${me?.display_name ?? ''}`} subtitle="Your AURA workspace." />
+      <PageHeader title="All tools" subtitle="Everything AURA can do, in one place." />
       <div className="grid gap-4 px-4 sm:grid-cols-2 md:px-8 xl:grid-cols-3">
         {live.map((m, i) => (
           <motion.div key={m.id} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.05 }}>
@@ -173,7 +173,7 @@ export function SettingsPage() {
             onChange={(v) => save.mutate({ provider_consent: v })}
           />
           <p className="text-xs text-muted">
-            Free-tier providers may use and review what you send. Without this consent you can still use the offline demo model.
+            Free-tier providers may use and review what you send.
           </p>
         </Card>
       </div>

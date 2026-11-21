@@ -23,6 +23,9 @@ class Settings(BaseSettings):
     secret_key: SecretStr = SecretStr("dev-only-insecure-secret-change-me")
     database_url: str = "postgresql+psycopg://aura:aura@127.0.0.1:5433/aura"
 
+    # Model used when a request names none: Auto (free failover). Tests set the offline demo model.
+    default_provider: str = "auto"
+    default_model: str = "auto"
     ollama_url: str = ""  # e.g. http://127.0.0.1:11434 when running AURA on your own computer
     cors_origins: list[str] = Field(default_factory=lambda: ["http://localhost:5173"])
 

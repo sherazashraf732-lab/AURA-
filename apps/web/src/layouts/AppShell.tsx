@@ -171,12 +171,8 @@ export function AppShell() {
   // Visitors without an account can chat as guests; other modules need sign-in.
   if (!me) return <Navigate to={location.pathname === '/app' || location.pathname.startsWith('/app/chat') ? '/chat' : '/login'} replace />
 
-  return (
-    <div className="aura-backdrop flex h-full">
-      <aside className="hidden w-64 shrink-0 flex-col border-r border-border bg-bg-elevated p-4 md:flex">
-        <div className="mb-6 flex items-center gap-2 px-2 font-semibold tracking-wide">
-          <AuraMark size={30} /> AURA
-        </div>
+  const sidebarBody = (
+    <>
         <div className="min-h-0 flex-1 space-y-1 overflow-y-auto">
           <NavLink to="/app/chat" end className="mb-2 flex items-center gap-2 rounded-xl border border-border bg-surface px-3 py-2 text-sm">
             <Plus className="h-4 w-4" aria-hidden /> New chat
@@ -207,37 +203,44 @@ export function AppShell() {
           <Button variant="ghost" size="icon" aria-label="Sign out" onClick={() => void logout().then(() => nav('/login'))}><LogOut className="h-4 w-4" /></Button>
         </div>
         <p className="mt-2 px-2 text-[11px] text-muted">Created by Sheraz Ashraf</p>
+    </>
+  )
+
+  return (
+    <div className="aura-backdrop flex h-full">
+      <aside className="hidden w-64 shrink-0 flex-col border-r border-border bg-bg-elevated p-4 md:flex">
+        <div className="mb-6 flex items-center gap-2 px-2 font-semibold tracking-wide">
+          <AuraMark size={30} /> AURA
+        </div>
+        {sidebarBody}
       </aside>
 
       <Dialog.Root open={mobileNav} onOpenChange={setMobileNav}>
         <Dialog.Portal>
           <Dialog.Overlay className="fixed inset-0 z-40 bg-black/50 md:hidden" />
-          <Dialog.Content className="fixed inset-y-0 left-0 z-50 w-72 border-r border-border bg-bg-elevated p-4 md:hidden">
+          <Dialog.Content className="fixed inset-y-0 left-0 z-50 flex w-72 flex-col border-r border-border bg-bg-elevated p-4 md:hidden">
             <Dialog.Title className="mb-4 flex items-center justify-between font-semibold">
               <span className="flex items-center gap-2"><AuraMark size={28} /> AURA</span>
               <Dialog.Close asChild><Button variant="ghost" size="icon" aria-label="Close menu"><X className="h-4 w-4" /></Button></Dialog.Close>
             </Dialog.Title>
             <Dialog.Description className="sr-only">Main navigation</Dialog.Description>
-            <NavItems onNavigate={() => setMobileNav(false)} />
-            <Button variant="ghost" className="mt-4 w-full justify-start" onClick={() => void logout().then(() => nav('/login'))}><LogOut className="h-4 w-4" /> Sign out</Button>
+            {/* Same sidebar as desktop; following any link closes the menu. */}
+            <div className="flex h-[calc(100%-3rem)] flex-col" onClick={(e) => { if ((e.target as HTMLElement).closest('a')) setMobileNav(false) }}>
+              {sidebarBody}
+            </div>
           </Dialog.Content>
         </Dialog.Portal>
       </Dialog.Root>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex h-14 items-center gap-2 px-4 md:hidden">
-          <Button variant="ghost" size="icon" className="md:hidden" aria-label="Open menu" onClick={() => setMobileNav(true)}>
-            <Menu className="h-4 w-4" />
+        <header className="flex h-14 items-center gap-2 px-3 md:hidden">
+          <Button variant="ghost" size="icon" aria-label="Open menu" onClick={() => setMobileNav(true)}>
+            <Menu className="h-5 w-5" />
           </Button>
-          <button
-            type="button"
-            onClick={() => setPalette(true)}
-            className="flex h-9 w-full max-w-sm items-center gap-2 rounded-lg border border-border bg-surface px-3 text-sm text-muted hover:border-primary/50"
-          >
-            <Search className="h-4 w-4" aria-hidden /> Search
-            <kbd className="ml-auto rounded border border-border px-1.5 text-[10px]">Ctrl K</kbd>
-          </button>
-          <span className="ml-auto flex items-center gap-2 font-semibold"><AuraMark size={22} /> AURA</span>
+          <span className="flex flex-1 items-center justify-center gap-2 font-semibold"><AuraMark size={22} /> AURA</span>
+          <Button variant="ghost" size="icon" aria-label="New chat" onClick={() => nav('/app/chat')}>
+            <Plus className="h-5 w-5" />
+          </Button>
         </header>
         <VerifyBanner />
         <main id="main" className="min-h-0 flex-1 overflow-auto">

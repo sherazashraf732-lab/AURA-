@@ -388,11 +388,15 @@ class AutoProvider:
 
     info = ProviderInfo(
         id="auto",
-        name="Auto (best free model)",
+        name="AURA",
         paid=False,
         free_tier_note="Chooses a free provider per request and switches if one hits its limit.",
         data_policy="Messages go to whichever free provider answers; see each provider's policy.",
-        models=(ModelInfo("auto", "Auto", 1_000_000),),
+        models=(
+            ModelInfo("auto", "Auto", 1_000_000),
+            ModelInfo("power", "High power", 1_000_000),
+            ModelInfo("fast", "Fast", 1_000_000),
+        ),
     )
 
     def candidates(self, input_tokens: int) -> list[str]:
@@ -415,22 +419,27 @@ class AutoProvider:
     ) -> Iterator[str]:
         tokens = sum(estimate_tokens(m.content) for m in messages)
         last: AppError | None = None
-        for pid in self.candidates(tokens):
-            p = PROVIDERS[pid]
-            for m in p.info.models:  # every model has its own free quota: try them all
-                started = False
-                try:
-                    for chunk in p.stream(m.id, fit_context(messages, m.context_window), result):
-                        started = True
-                        yield chunk
-                    result.served_by = f"{pid}/{m.id}"
-                    return
-                except AppError as e:
-                    if started or e.code not in FAILOVER_CODES:
-                        raise  # never splice two providers' answers together
-                    last = e
-                    if e.code in ("provider_unconfigured",):
-                        break
+        pairs = [(pid, m) for pid in self.candidates(tokens) for m in PROVIDERS[pid].info.models]
+        if model in TIER_PREFERENCE:  # same failover, different first choices
+            pref = TIER_PREFERENCE[model]
+            pairs.sort(
+                key=lambda pm: next((i for i, k in enumerate(pref) if k in pm[1].id), len(pref))
+            )
+        for pid, m in pairs:
+            p = PROVIDERS[pid]  # every model has its own free quota: try them all
+            started = False
+            try:
+                for chunk in p.stream(m.id, fit_context(messages, m.context_window), result):
+                    started = True
+                    yield chunk
+                result.served_by = f"{pid}/{m.id}"
+                return
+            except AppError as e:
+                if started or e.code not in FAILOVER_CODES:
+                    raise  # never splice two providers' answers together
+                last = e
+                if e.code in ("provider_unconfigured",):
+                    break
         raise AppError(
             "no_free_provider",
             "No free model is available right now. Please try again later.",
@@ -438,6 +447,10 @@ class AutoProvider:
         )
 
 
+TIER_PREFERENCE = {
+    "power": ["gpt-oss-120b", "gemini-flash-latest", "qwen", "gemma"],
+    "fast": ["flash-lite", "gpt-oss-20b", "qwen"],
+}
 PROVIDERS["auto"] = AutoProvider()
 
 

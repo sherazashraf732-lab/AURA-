@@ -89,8 +89,8 @@ def search(
 
 class AskIn(BaseModel):
     question: str = Field(min_length=2, max_length=2000)
-    provider: str = "mock"
-    model: str = "aura-mock-1"
+    provider: str = Field(default_factory=lambda: get_settings().default_provider)
+    model: str = Field(default_factory=lambda: get_settings().default_model)
     source_ids: list[UUID] | None = None
 
 

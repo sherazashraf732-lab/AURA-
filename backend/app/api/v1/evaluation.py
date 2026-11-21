@@ -16,6 +16,7 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.api.deps import CurrentUser, DbSession, VerifiedUser
+from app.core.config import get_settings
 from app.core.errors import AppError
 from app.database.session import Base, IdMixin, utcnow
 from app.models.chat import UsageEvent
@@ -152,8 +153,8 @@ def delete_dataset(dataset_id: UUID, user: CurrentUser, db: DbSession) -> None:
 
 
 class EvalIn(BaseModel):
-    provider: str = "mock"
-    model: str = "aura-mock-1"
+    provider: str = Field(default_factory=lambda: get_settings().default_provider)
+    model: str = Field(default_factory=lambda: get_settings().default_model)
     system_prompt: str = Field(default="Answer concisely.", max_length=4000)
 
 

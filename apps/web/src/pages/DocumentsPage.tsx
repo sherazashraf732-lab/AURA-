@@ -80,7 +80,7 @@ export function DocumentsPage() {
             </Button>
           </form>
           {draft.error ? <Alert tone="error">{err(draft.error)}</Alert> : null}
-          <p className="text-xs text-muted">The demo model returns a placeholder draft; choose a real provider in Chat settings once configured.</p>
+          
         </Card>
 
         <Card className="space-y-4">

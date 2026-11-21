@@ -14,7 +14,6 @@ import { useAuth } from '@/lib/auth'
 import { streamMessage, type ChatMessage, type Conversation, type ProviderInfo } from '@/lib/chat'
 import { cn } from '@/lib/utils'
 
-const LANG_LABEL: Record<string, string> = { en: 'English', ur: 'اردو', 'ur-Latn': 'Roman Urdu', mixed: 'Mixed', unknown: '' }
 
 function ConsentDialog({ provider, onAccept, onCancel }: { provider: ProviderInfo; onAccept: () => void; onCancel: () => void }) {
   return (
@@ -28,7 +27,7 @@ function ConsentDialog({ provider, onAccept, onCancel }: { provider: ProviderInf
               <p>Your messages in this chat will be sent to an external AI provider to generate replies.</p>
               <p className="rounded-lg border border-warning/40 bg-warning/10 p-3 text-fg">{provider.data_policy}</p>
               <p>{provider.free_tier_note}</p>
-              <p>You can withdraw this consent at any time in Settings. The offline demo model never sends data anywhere.</p>
+              <p>You can withdraw this consent at any time in Settings.</p>
             </div>
           </Dialog.Description>
           <div className="flex justify-end gap-2">
@@ -53,10 +52,10 @@ function ModelPicker({ providers, value, onChange }: { providers: ProviderInfo[]
       }}
       className="h-9 rounded-lg border border-border bg-surface px-2 text-sm"
     >
-      {providers.filter((p) => p.available && p.id !== 'mock').map((p) =>
+      {providers.filter((p) => p.available && p.id === 'auto').map((p) =>
         p.models.map((m) => (
           <option key={`${p.id}|${m.id}`} value={`${p.id}|${m.id}`}>
-            {p.id === 'auto' ? 'Auto (best available)' : `${p.name} · ${m.label}`}
+            {m.label}
           </option>
         )),
       )}
@@ -323,11 +322,7 @@ function ChatView({ conversationId }: { conversationId?: string }) {
             <h1 className="mb-7 flex items-center gap-3 text-center font-serif text-3xl font-normal md:text-4xl">
               <AuraMark size={36} /> {greeting()}{me?.display_name ? `, ${me.display_name.split(' ')[0]}` : ''}
             </h1>
-            <div className="w-full max-w-2xl space-y-2">
-              {error ? <Alert tone="error">{error}</Alert> : null}
-              {composer}
-            </div>
-            <div className="mt-4 flex flex-wrap justify-center gap-2">
+            <div className="flex flex-wrap justify-center gap-2">
               {CHIPS.map(([label, prompt]) => (
                 <button key={label} type="button" onClick={() => setDraft(prompt)} className="rounded-full border border-border bg-surface px-3 py-1.5 text-sm text-muted hover:text-fg">
                   {label}
@@ -359,8 +354,6 @@ function ChatView({ conversationId }: { conversationId?: string }) {
                     {m.role === 'assistant' && m.content ? <Markdown text={m.content} /> : m.content || (m.streaming ? <span className="inline-block h-4 w-2 animate-pulse bg-primary-strong align-middle" aria-label="AURA is typing" /> : <em className="text-muted">No reply</em>)}
                   </div>
                   <div className="flex gap-2 text-[11px] text-muted">
-                    {m.language && LANG_LABEL[m.language] ? <span>{LANG_LABEL[m.language]}</span> : null}
-                    {m.role === 'assistant' && m.model ? <span>{m.model}</span> : null}
                     {m.status === 'stopped' ? <span>Stopped</span> : null}
                     {m.status === 'error' ? <span className="text-danger">Failed</span> : null}
                   </div>
@@ -370,7 +363,10 @@ function ChatView({ conversationId }: { conversationId?: string }) {
             <div ref={bottom} />
           </div>
         </div>
+        </>
+        )}
 
+        {/* One fixed place for the message box, on phone and desktop alike. */}
         <div className="px-4 pb-4">
           <div className="mx-auto max-w-3xl space-y-2">
             {notice ? <Alert tone="info">{notice}</Alert> : null}
@@ -379,8 +375,6 @@ function ChatView({ conversationId }: { conversationId?: string }) {
             <p className="text-center text-[11px] text-muted">AURA can make mistakes. Check important information.</p>
           </div>
         </div>
-        </>
-        )}
       </section>
       {consentFor ? (
         <ConsentDialog

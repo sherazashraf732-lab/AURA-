@@ -5,6 +5,7 @@ from fastapi.responses import Response
 from pydantic import BaseModel, Field
 
 from app.api.deps import DbSession, VerifiedUser
+from app.core.config import get_settings
 from app.core.ratelimit import enforce
 from app.models.chat import UsageEvent
 from app.modules import language
@@ -32,10 +33,23 @@ def render(body: RenderIn, request: Request, user: VerifiedUser) -> Response:
     )
 
 
+@router.post("/chat-file")
+def chat_file(body: RenderIn, request: Request) -> Response:
+    """Files AURA offers inside a chat reply (guests too). Built from the reply's content only."""
+    enforce(request, "chat-file", limit=60, window_s=3600)
+    data = svc.render(body.format, body.content)
+    name = re.sub(r"[^\w\- ]+", "", body.content.title).strip()[:80] or "document"
+    return Response(
+        data,
+        media_type=svc.MIME[body.format],
+        headers={"Content-Disposition": f'attachment; filename="{name}.{body.format}"'},
+    )
+
+
 class DraftIn(BaseModel):
     prompt: str = Field(min_length=3, max_length=4000)
-    provider: str = "mock"
-    model: str = "aura-mock-1"
+    provider: str = Field(default_factory=lambda: get_settings().default_provider)
+    model: str = Field(default_factory=lambda: get_settings().default_model)
 
 
 @router.post("/draft")

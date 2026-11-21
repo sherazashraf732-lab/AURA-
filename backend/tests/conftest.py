@@ -10,6 +10,8 @@ os.environ.setdefault(
     os.environ.get("TEST_DATABASE_URL", "postgresql+psycopg://aura:aura@127.0.0.1:5433/aura_test"),
 )
 os.environ["APP_ENV"] = "test"
+os.environ["DEFAULT_PROVIDER"] = "mock"
+os.environ["DEFAULT_MODEL"] = "aura-mock-1"
 os.environ["BOOTSTRAP_ADMIN_EMAIL"] = "admin@example.com"
 # Tests never call real providers, even when backend/.env holds the owner's keys.
 for _k in ("GEMINI", "GROQ", "OPENROUTER", "MISTRAL", "CEREBRAS", "HUGGINGFACE", "NVIDIA",

@@ -58,8 +58,8 @@ def my_usage(user: CurrentUser, db: DbSession) -> dict[str, object]:
 
 
 class ConversationIn(BaseModel):
-    provider: str = "mock"
-    model: str = "aura-mock-1"
+    provider: str = Field(default_factory=lambda: get_settings().default_provider)
+    model: str = Field(default_factory=lambda: get_settings().default_model)
     project_id: UUID | None = None
     title: str | None = Field(default=None, max_length=200)
 
