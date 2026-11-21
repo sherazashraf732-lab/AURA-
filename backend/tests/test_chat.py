@@ -237,7 +237,9 @@ def test_auto_provider_fails_over_between_free_providers(monkeypatch: pytest.Mon
         monkeypatch.setattr(pv.PROVIDERS[pid], "stream", fake(pid, fail))
     res = pv.StreamResult()
     out = "".join(pv.PROVIDERS["auto"].stream("auto", [pv.ChatMessage("user", "x")], res))
-    assert out == "hi from gemini" and calls == ["groq", "gemini"]
+    assert out == "hi from gemini" and calls == ["groq"] * len(pv.PROVIDERS["groq"].info.models) + [
+        "gemini"
+    ]
     assert res.served_by.startswith("gemini/")
 
     # Long inputs try the largest-context provider first.

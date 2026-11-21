@@ -208,7 +208,12 @@ PROVIDERS: dict[str, Provider] = {
             paid=False,
             free_tier_note="Free tier; per-model daily request limits shared by all AURA users.",
             data_policy="See Groq's terms; free-tier data policy not yet verified by AURA.",
-            models=(ModelInfo("openai/gpt-oss-120b", "GPT-OSS 120B", 131072),),
+            # 8k = free tier tokens-per-minute cap: longer chats get trimmed, not rejected (413).
+            models=(
+                ModelInfo("openai/gpt-oss-120b", "GPT-OSS 120B", 8000),
+                ModelInfo("qwen/qwen3.8-27b", "Qwen 3.8 27B", 8000),
+                ModelInfo("openai/gpt-oss-20b", "GPT-OSS 20B", 8000),
+            ),
         ),
         "https://api.groq.com/openai/v1",
         "groq_api_key",
@@ -224,7 +229,10 @@ PROVIDERS: dict[str, Provider] = {
                 "reviewers may read them. Do not send personal or sensitive information. Not "
                 "available to users in the EEA, UK or Switzerland."
             ),
-            models=(ModelInfo("gemini-flash-latest", "Gemini Flash", 1_000_000),),
+            models=(
+                ModelInfo("gemini-flash-latest", "Gemini Flash", 1_000_000),
+                ModelInfo("gemini-flash-lite-latest", "Gemini Flash Lite", 1_000_000),
+            ),
         ),
         "https://generativelanguage.googleapis.com/v1beta/openai",
         "gemini_api_key",
@@ -409,20 +417,20 @@ class AutoProvider:
         last: AppError | None = None
         for pid in self.candidates(tokens):
             p = PROVIDERS[pid]
-            m = max(p.info.models, key=lambda x: x.context_window)
-            if m.context_window < tokens:
-                continue
-            started = False
-            try:
-                for chunk in p.stream(m.id, messages, result):
-                    started = True
-                    yield chunk
-                result.served_by = f"{pid}/{m.id}"
-                return
-            except AppError as e:
-                if started or e.code not in FAILOVER_CODES:
-                    raise  # never splice two providers' answers together
-                last = e
+            for m in p.info.models:  # every model has its own free quota: try them all
+                started = False
+                try:
+                    for chunk in p.stream(m.id, fit_context(messages, m.context_window), result):
+                        started = True
+                        yield chunk
+                    result.served_by = f"{pid}/{m.id}"
+                    return
+                except AppError as e:
+                    if started or e.code not in FAILOVER_CODES:
+                        raise  # never splice two providers' answers together
+                    last = e
+                    if e.code in ("provider_unconfigured",):
+                        break
         raise AppError(
             "no_free_provider",
             "No free model is available right now. Please try again later.",
@@ -431,6 +439,24 @@ class AutoProvider:
 
 
 PROVIDERS["auto"] = AutoProvider()
+
+
+def fit_context(messages: list[ChatMessage], window: int) -> list[ChatMessage]:
+    """Keep the system prompt and as many of the newest messages as fit ~75% of the window."""
+    budget = int(window * 0.75)
+    head = messages[:1] if messages and messages[0].role == "system" else []
+    used = sum(estimate_tokens(m.content) for m in head)
+    kept: list[ChatMessage] = []
+    for m in reversed(messages[len(head) :]):
+        t = estimate_tokens(m.content)
+        if kept and used + t > budget:
+            break
+        if not kept and used + t > budget:  # one huge message: keep its newest part
+            m = ChatMessage(m.role, m.content[-(max(budget - used, 500) * 4) :])
+            t = estimate_tokens(m.content)
+        kept.append(m)
+        used += t
+    return [*head, *reversed(kept)]
 
 
 def get_provider(provider_id: str) -> Provider:
