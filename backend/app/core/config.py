@@ -45,7 +45,12 @@ class Settings(BaseSettings):
     cerebras_api_key: SecretStr | None = None
     huggingface_api_key: SecretStr | None = None
     nvidia_api_key: SecretStr | None = None
+    zhipu_api_key: SecretStr | None = None
+    siliconflow_api_key: SecretStr | None = None
+    sambanova_api_key: SecretStr | None = None
     tavily_api_key: SecretStr | None = None
+    serper_api_key: SecretStr | None = None
+    pixabay_api_key: SecretStr | None = None
     exa_api_key: SecretStr | None = None
     # Shared free-tier protection: total AURA requests per provider per UTC day.
     provider_daily_request_cap: int = 100_000

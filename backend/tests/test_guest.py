@@ -45,3 +45,24 @@ def test_chat_file_builds_xlsx_for_guests(api: Api) -> None:
     }
     r = api.post("/documents/chat-file", body)
     assert r.status_code == 200 and r.content[:2] == b"PK"
+
+
+def test_serper_used_when_only_serper_key(monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    from pydantic import SecretStr
+
+    from app.modules import web
+
+    s = web.get_settings()
+    monkeypatch.setattr(s, "tavily_api_key", None)
+    monkeypatch.setattr(s, "serper_api_key", SecretStr("k"))
+    assert web.default_search().id == "serper"
+    monkeypatch.setattr(
+        web,
+        "_post",
+        lambda *a: {"organic": [{"title": "T", "link": "https://x.org", "snippet": "s"}]},
+    )
+    assert web.default_search().search("q")[0].url == "https://x.org"
+
+
+def test_images_empty_without_key(api: Api) -> None:
+    assert api.get("/media/images?q=lahore").json() == []

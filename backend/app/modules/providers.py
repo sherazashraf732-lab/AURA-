@@ -322,8 +322,8 @@ PROVIDERS.update(
             "NVIDIA NIM (development only)",
             "https://integrate.api.nvidia.com/v1",
             "nvidia_api_key",
-            "openai/gpt-oss-120b",
-            "GPT-OSS 120B",
+            "meta/llama-3.3-70b-instruct",
+            "Llama 3.3 70B",
             131_072,
             "Free for prototyping and testing only; not allowed for production use.",
             "Developer Program terms: non-production use only.",
@@ -366,7 +366,64 @@ PROVIDERS["ollama"] = OllamaProvider(
     api_key_setting="ollama_url",
     in_auto=False,
 )
-AUTO_ORDER = ["groq", "gemini", "cerebras", "mistral", "cloudflare", "openrouter", "huggingface"]
+PROVIDERS.update(
+    {
+        "zhipu": _compat(
+            "zhipu",
+            "Zhipu GLM",
+            "https://open.bigmodel.cn/api/paas/v4",
+            "zhipu_api_key",
+            "glm-4.7-flash",
+            "GLM 4.7 Flash",
+            128_000,
+            "Free Flash model.",
+            "Hosted in China; see Zhipu's terms.",
+        ),
+        "siliconflow": _compat(
+            "siliconflow",
+            "SiliconFlow",
+            "https://api.siliconflow.cn/v1",
+            "siliconflow_api_key",
+            "Qwen/Qwen2.5-72B-Instruct",
+            "Qwen 2.5 72B",
+            32_000,
+            "Free credits / free models.",
+            "Hosted in China; see SiliconFlow's terms.",
+        ),
+        "sambanova": _compat(
+            "sambanova",
+            "SambaNova",
+            "https://api.sambanova.ai/v1",
+            "sambanova_api_key",
+            "Meta-Llama-3.3-70B-Instruct",
+            "Llama 3.3 70B",
+            128_000,
+            "Free tier with per-minute limits.",
+            "See SambaNova's terms.",
+        ),
+    }
+)
+_sf = PROVIDERS["siliconflow"]
+_sf.info = replace(  # type: ignore[union-attr]
+    _sf.info,
+    models=(
+        *_sf.info.models,
+        ModelInfo("deepseek-ai/DeepSeek-V3", "DeepSeek V3", 64_000),
+        ModelInfo("Tencent/Hy4-preview", "Hunyuan 4 preview", 32_000),
+    ),
+)
+AUTO_ORDER = [
+    "groq",
+    "gemini",
+    "cerebras",
+    "mistral",
+    "sambanova",
+    "zhipu",
+    "siliconflow",
+    "cloudflare",
+    "openrouter",
+    "huggingface",
+]
 
 FAILOVER_CODES = {
     "provider_quota",

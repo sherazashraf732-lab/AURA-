@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 import { ArrowUp, Plus, Square } from 'lucide-react'
 import { AuraMark } from '@/components/brand/AuraMark'
 import { AttachButton } from '@/components/AttachButton'
+import { MicButton, SpeakButton } from '@/components/Voice'
 import { Markdown } from '@/components/Markdown'
 import { useQuery } from '@tanstack/react-query'
 import { api } from '@/lib/api'
@@ -117,6 +118,7 @@ export function GuestChatPage() {
       />
       <div className="mt-2 flex items-center gap-2">
         <AttachButton onText={(t) => setText((d) => t + d)} />
+        <MicButton onText={(t) => setText((d) => (d ? `${d} ` : '') + t)} />
         <select
           aria-label="Model"
           value={choice}
@@ -126,6 +128,11 @@ export function GuestChatPage() {
           {(providers.data?.find((p) => p.id === 'auto')?.models ?? [{ id: 'auto', label: 'Auto' }]).map((m) => (
             <option key={m.id} value={`auto|${m.id}`}>{m.label}</option>
           ))}
+          <optgroup label="Models">
+            {providers.data?.filter((p) => p.available && !['auto', 'mock'].includes(p.id) && !p.paid).map((p) =>
+              p.models.map((m) => <option key={`${p.id}|${m.id}`} value={`${p.id}|${m.id}`}>{p.name} · {m.label}</option>),
+            )}
+          </optgroup>
         </select>
         {busy ? (
           <button type="button" aria-label="Stop" onClick={() => abort.current?.abort()} className="grid h-9 w-9 place-items-center rounded-lg bg-primary text-primary-fg">
@@ -191,7 +198,7 @@ export function GuestChatPage() {
               {turns.map((t, i) => (
                 <div key={i} className={`my-4 flex ${t.role === 'user' ? 'justify-end' : 'justify-start'}`}>
                   <div dir="auto" className={`max-w-[85%] rounded-2xl px-4 py-2.5 leading-relaxed ${t.role === 'user' ? 'whitespace-pre-wrap bg-surface-2' : 'w-full'}`}>
-                    {t.role === 'assistant' && t.content ? <Markdown text={t.content} /> : t.content || (busy ? '…' : '')}
+                    {t.role === 'assistant' && t.content ? <><Markdown text={t.content} />{!(busy && i === turns.length - 1) ? <SpeakButton text={t.content} /> : null}</> : t.content || (busy ? '…' : '')}
                   </div>
                 </div>
               ))}

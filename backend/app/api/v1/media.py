@@ -230,3 +230,33 @@ def transcribe(
         text = f"(Demo transcript) Received a {kind} file of {len(data) // 1024} KB."
     _usage(db, user.id, "audio", engine, WHISPER_MODEL if engine == "groq" else "mock", t0)
     return {"text": text, "format": kind, "engine": engine, "demo": engine == "mock"}
+
+
+@router.get("/images")
+def images(q: str, request: Request) -> list[dict[str, str]]:
+    """2-3 photos for a chat answer (Pixabay). The key stays on the server; guests can use it."""
+    key = get_settings().pixabay_api_key
+    q = q.strip()[:100]
+    if not key or not q:
+        return []
+    enforce(request, "images", limit=120, window_s=3600)
+    try:
+        r = httpx.get(
+            "https://pixabay.com/api/",
+            params={
+                "key": key.get_secret_value(),
+                "q": q,
+                "image_type": "photo",
+                "per_page": 3,
+                "safesearch": "true",
+            },
+            timeout=10,
+        )
+        hits = r.json().get("hits", []) if r.status_code == 200 else []
+    except (httpx.HTTPError, ValueError):
+        hits = []
+    return [
+        {"src": h["webformatURL"], "page": h.get("pageURL", ""), "alt": h.get("tags", q)}
+        for h in hits[:3]
+        if h.get("webformatURL")
+    ]

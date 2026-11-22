@@ -15,7 +15,7 @@ os.environ["DEFAULT_MODEL"] = "aura-mock-1"
 os.environ["BOOTSTRAP_ADMIN_EMAIL"] = "admin@example.com"
 # Tests never call real providers, even when backend/.env holds the owner's keys.
 for _k in ("GEMINI", "GROQ", "OPENROUTER", "MISTRAL", "CEREBRAS", "HUGGINGFACE", "NVIDIA",
-           "TAVILY", "EXA", "RESEND"):  # fmt: skip
+           "TAVILY", "EXA", "RESEND", "SERPER", "PIXABAY", "ZHIPU", "SILICONFLOW", "SAMBANOVA"):  # fmt: skip
     os.environ[f"{_k}_API_KEY"] = ""
 os.environ["CLOUDFLARE_API_TOKEN"] = ""
 os.environ["SENTRY_DSN"] = ""

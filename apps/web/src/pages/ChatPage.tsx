@@ -6,6 +6,7 @@ import * as Dialog from '@radix-ui/react-dialog'
 import { Archive, ArrowUp, Download, Info, Pencil, Square, Trash2 } from 'lucide-react'
 import { AuraMark } from '@/components/brand/AuraMark'
 import { AttachButton } from '@/components/AttachButton'
+import { MicButton, SpeakButton } from '@/components/Voice'
 import { Markdown } from '@/components/Markdown'
 import { Button } from '@/components/ui/button'
 import { Alert, Input } from '@/components/ui/form'
@@ -59,6 +60,11 @@ function ModelPicker({ providers, value, onChange }: { providers: ProviderInfo[]
           </option>
         )),
       )}
+          <optgroup label="Models">
+            {providers?.filter((p) => p.available && !['auto', 'mock'].includes(p.id) && !p.paid).map((p) =>
+              p.models.map((m) => <option key={`${p.id}|${m.id}`} value={`${p.id}|${m.id}`}>{p.name} · {m.label}</option>),
+            )}
+          </optgroup>
     </select>
   )
 }
@@ -227,6 +233,7 @@ function ChatView({ conversationId }: { conversationId?: string }) {
       />
       <div className="mt-1 flex items-center justify-end gap-2">
         <AttachButton onText={(t) => setDraft((d) => t + d)} />
+        <MicButton onText={(t) => setDraft((d) => (d ? `${d} ` : '') + t)} />
         <span className="flex-1" />
         {providers.data ? (
           <ModelPicker providers={providers.data} value={`${selected.provider}|${selected.model}`} onChange={(provider, model) => setSelected({ provider, model })} />
@@ -353,7 +360,8 @@ function ChatView({ conversationId }: { conversationId?: string }) {
                   >
                     {m.role === 'assistant' && m.content ? <Markdown text={m.content} /> : m.content || (m.streaming ? <span className="inline-block h-4 w-2 animate-pulse bg-primary-strong align-middle" aria-label="AURA is typing" /> : <em className="text-muted">No reply</em>)}
                   </div>
-                  <div className="flex gap-2 text-[11px] text-muted">
+                  <div className="flex items-center gap-2 text-[11px] text-muted">
+                    {m.role === 'assistant' && m.content && !m.streaming ? <SpeakButton text={m.content} /> : null}
                     {m.status === 'stopped' ? <span>Stopped</span> : null}
                     {m.status === 'error' ? <span className="text-danger">Failed</span> : null}
                   </div>

@@ -118,6 +118,35 @@ class ExaSearch:
         ]
 
 
+class SerperSearch:
+    id, name = "serper", "Google (Serper)"
+
+    def _key(self) -> str | None:
+        k = get_settings().serper_api_key
+        return k.get_secret_value() if k else None
+
+    def configured(self) -> bool:
+        return bool(self._key())
+
+    def search(self, query: str, max_results: int = 5) -> list[SearchHit]:
+        r = _post(
+            "https://google.serper.dev/search",
+            {"q": query, "num": max_results},
+            {"X-API-KEY": self._key() or ""},
+            self.name,
+        )
+        return [
+            SearchHit(
+                x.get("title") or x["link"],
+                x["link"],
+                (x.get("snippet") or "")[:500],
+                x.get("date"),
+            )
+            for x in r.get("organic", [])[:max_results]
+            if x.get("link")
+        ]
+
+
 def _post(url: str, body: dict[str, object], headers: dict[str, str], name: str) -> dict:  # type: ignore[type-arg]
     try:
         r = httpx.post(url, json=body, headers=headers, timeout=20)
@@ -132,12 +161,12 @@ def _post(url: str, body: dict[str, object], headers: dict[str, str], name: str)
 
 
 SEARCH_PROVIDERS: dict[str, SearchProvider] = {
-    p.id: p for p in (TavilySearch(), ExaSearch(), FixtureSearch())
+    p.id: p for p in (TavilySearch(), SerperSearch(), ExaSearch(), FixtureSearch())
 }
 
 
 def default_search() -> SearchProvider:
-    for pid in ("tavily", "exa"):
+    for pid in ("tavily", "serper", "exa"):  # demo fixtures only when no key is set
         if SEARCH_PROVIDERS[pid].configured():
             return SEARCH_PROVIDERS[pid]
     return SEARCH_PROVIDERS["fixture"]
