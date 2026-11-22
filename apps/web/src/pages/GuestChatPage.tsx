@@ -84,6 +84,13 @@ export function GuestChatPage() {
         },
         abort.current.signal,
         { provider: choice.split('|')[0], model: choice.slice(choice.indexOf('|') + 1) },
+        // Guest chats are stored only in this browser: send a short digest so AURA can recall them.
+        chats
+          .filter((c) => c.id !== activeId)
+          .slice(0, 6)
+          .map((c) => `- Chat "${c.title}":\n` + c.turns.slice(-4).map((t) => `  ${t.role}: ${t.content.slice(0, 300)}`).join('\n'))
+          .join('\n')
+          .slice(0, 7500),
       )
     } catch (e) {
       if ((e as Error).name !== 'AbortError') setError((e as Error).message || 'Something went wrong.')

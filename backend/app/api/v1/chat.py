@@ -230,6 +230,7 @@ class GuestIn(BaseModel):
     messages: list[GuestTurn] = Field(min_length=1, max_length=60)
     provider: str = "auto"
     model: str = "auto"
+    recent: str = Field(default="", max_length=8000)  # digest of the guest's other chats (browser)
 
 
 @router.post("/guest/chat")
@@ -243,7 +244,9 @@ def guest_chat(body: GuestIn, request: Request) -> StreamingResponse:
     model_info(p, body.model)
     enforce(request, "guest-chat-min", 20, 60)  # anti-flood only; no daily cap
     return StreamingResponse(
-        svc.stream_guest([(m.role, m.content) for m in body.messages], body.provider, body.model),
+        svc.stream_guest(
+            [(m.role, m.content) for m in body.messages], body.provider, body.model, body.recent
+        ),
         media_type="text/event-stream",
         headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
     )

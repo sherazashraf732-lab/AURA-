@@ -483,12 +483,16 @@ def stream_reply(user_id: UUID, conversation_id: UUID, text: str) -> Iterator[st
 
 
 def stream_guest(
-    turns: list[tuple[str, str]], provider_id: str = "auto", model: str = "auto"
+    turns: list[tuple[str, str]], provider_id: str = "auto", model: str = "auto", recent: str = ""
 ) -> Iterator[str]:
     """Guest chat: free models only, nothing is written to the database."""
     text = turns[-1][1]
     detection = language.resolve(text, None, None)
     system = SYSTEM_PROMPT + "\n\n" + detection.reply_instruction()
+    if recent.strip():  # guest chats live in the browser, which sends a digest of the others
+        system += (
+            f"\n\n<recent_chats>\nThe user's other recent chats:\n{recent.strip()}\n</recent_chats>"
+        )
     # shortcut: keeps the newest ~24k tokens of the guest's own history; no summaries for guests.
     picked: list[ChatMessage] = []
     used = 0
