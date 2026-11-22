@@ -60,11 +60,6 @@ function ModelPicker({ providers, value, onChange }: { providers: ProviderInfo[]
           </option>
         )),
       )}
-          <optgroup label="Models">
-            {providers?.filter((p) => p.available && !['auto', 'mock'].includes(p.id) && !p.paid).map((p) =>
-              p.models.map((m) => <option key={`${p.id}|${m.id}`} value={`${p.id}|${m.id}`}>{p.name} · {m.label}</option>),
-            )}
-          </optgroup>
     </select>
   )
 }
