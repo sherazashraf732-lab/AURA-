@@ -66,3 +66,19 @@ def test_serper_used_when_only_serper_key(monkeypatch) -> None:  # type: ignore[
 
 def test_images_empty_without_key(api: Api) -> None:
     assert api.get("/media/images?q=lahore").json() == []
+
+
+def test_new_chat_can_recall_earlier_chats(db: Session) -> None:
+    from app.models.chat import Conversation
+    from app.models.identity import User
+    from app.services.chat import _recent_chats_block
+    from tests.conftest import make_user
+
+    api = make_user(db, "recall@example.com")
+    a = api.post("/conversations", {"provider": "mock", "model": "aura-mock-1"}).json()
+    api.post(f"/conversations/{a['id']}/messages", {"content": "I want to buy a Pixel phone"})
+    b = api.post("/conversations", {"provider": "mock", "model": "aura-mock-1"}).json()
+    db.expire_all()
+    user = db.scalar(select(User).where(User.email == "recall@example.com"))
+    block = _recent_chats_block(db, user, db.get(Conversation, b["id"]))  # type: ignore[arg-type]
+    assert "Pixel phone" in block
