@@ -6,7 +6,7 @@ import * as Dialog from '@radix-ui/react-dialog'
 import { Archive, ArrowUp, Download, Info, Pencil, Square, Trash2 } from 'lucide-react'
 import { AuraMark } from '@/components/brand/AuraMark'
 import { AttachButton } from '@/components/AttachButton'
-import { MicButton, SpeakButton } from '@/components/Voice'
+import { MicButton, SpeakButton, timeAgo } from '@/components/Voice'
 import { Markdown } from '@/components/Markdown'
 import { Button } from '@/components/ui/button'
 import { Alert, Input } from '@/components/ui/form'
@@ -356,7 +356,7 @@ function ChatView({ conversationId }: { conversationId?: string }) {
                     {m.role === 'assistant' && m.content ? <Markdown text={m.content} /> : m.content || (m.streaming ? <span className="inline-block h-4 w-2 animate-pulse bg-primary-strong align-middle" aria-label="AURA is typing" /> : <em className="text-muted">No reply</em>)}
                   </div>
                   <div className="flex items-center gap-2 text-[11px] text-muted">
-                    {m.role === 'assistant' && m.content && !m.streaming ? <SpeakButton text={m.content} /> : null}
+                    {m.role === 'assistant' && m.content && !m.streaming ? <><SpeakButton text={m.content} /><span>{timeAgo(m.created_at)}</span></> : null}
                     {m.status === 'stopped' ? <span>Stopped</span> : null}
                     {m.status === 'error' ? <span className="text-danger">Failed</span> : null}
                   </div>

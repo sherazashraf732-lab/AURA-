@@ -29,6 +29,14 @@ export function MicButton({ onText }: { onText: (t: string) => void }) {
   )
 }
 
+/** "just now", "5 minutes ago", "2 hours ago", "3 days ago". */
+export function timeAgo(iso?: string): string {
+  if (!iso) return 'just now'
+  const s = Math.max(0, (Date.now() - new Date(iso).getTime()) / 1000)
+  const [n, u] = s < 60 ? [0, ''] : s < 3600 ? [Math.floor(s / 60), 'minute'] : s < 86400 ? [Math.floor(s / 3600), 'hour'] : [Math.floor(s / 86400), 'day']
+  return n === 0 ? 'just now' : `${n} ${u}${n > 1 ? 's' : ''} ago`
+}
+
 /** Read an answer aloud with the browser's free text-to-speech. */
 export function SpeakButton({ text }: { text: string }) {
   const [on, setOn] = useState(false)
@@ -45,7 +53,7 @@ export function SpeakButton({ text }: { text: string }) {
   }
   return (
     <button type="button" onClick={toggle} aria-label={on ? 'Stop reading' : 'Read aloud'} className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs text-muted hover:bg-surface-2 hover:text-fg">
-      {on ? <Square className="h-3.5 w-3.5" /> : <Volume2 className="h-3.5 w-3.5" />} {on ? 'Stop' : 'Listen'}
+      {on ? <Square className="h-3.5 w-3.5" /> : <Volume2 className="h-3.5 w-3.5" />}
     </button>
   )
 }

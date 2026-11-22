@@ -3,13 +3,13 @@ import { Link } from 'react-router'
 import { ArrowUp, Plus, Square } from 'lucide-react'
 import { AuraMark } from '@/components/brand/AuraMark'
 import { AttachButton } from '@/components/AttachButton'
-import { MicButton, SpeakButton } from '@/components/Voice'
+import { MicButton, SpeakButton, timeAgo } from '@/components/Voice'
 import { Markdown } from '@/components/Markdown'
 import { useQuery } from '@tanstack/react-query'
 import { api } from '@/lib/api'
 import { streamGuest, type ProviderInfo } from '@/lib/chat'
 
-type Turn = { role: 'user' | 'assistant'; content: string }
+type Turn = { role: 'user' | 'assistant'; content: string; at?: string }
 type SavedChat = { id: string; title: string; turns: Turn[] }
 const KEY = 'aura_guest_chats' // saved only in this browser; never stored on the server
 
@@ -78,7 +78,7 @@ export function GuestChatPage() {
         (e) => {
           if (e.event === 'delta') {
             reply += e.data.text
-            setTurns([...history, { role: 'assistant', content: reply }])
+            setTurns([...history, { role: 'assistant', content: reply, at: new Date().toISOString() }])
           } else if (e.event === 'error') setError(e.data.message)
         },
         abort.current.signal,
@@ -193,7 +193,7 @@ export function GuestChatPage() {
               {turns.map((t, i) => (
                 <div key={i} className={`my-4 flex ${t.role === 'user' ? 'justify-end' : 'justify-start'}`}>
                   <div dir="auto" className={`max-w-[85%] rounded-2xl px-4 py-2.5 leading-relaxed ${t.role === 'user' ? 'whitespace-pre-wrap bg-surface-2' : 'w-full'}`}>
-                    {t.role === 'assistant' && t.content ? <><Markdown text={t.content} />{!(busy && i === turns.length - 1) ? <SpeakButton text={t.content} /> : null}</> : t.content || (busy ? '…' : '')}
+                    {t.role === 'assistant' && t.content ? <><Markdown text={t.content} />{!(busy && i === turns.length - 1) ? <span className="mt-1 flex items-center gap-2 text-[11px] text-muted"><SpeakButton text={t.content} />{timeAgo(t.at)}</span> : null}</> : t.content || (busy ? '…' : '')}
                   </div>
                 </div>
               ))}
