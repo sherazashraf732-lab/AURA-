@@ -371,7 +371,7 @@ PROVIDERS.update(
         "zhipu": _compat(
             "zhipu",
             "Zhipu GLM",
-            "https://open.bigmodel.cn/api/paas/v4",
+            "https://api.z.ai/api/paas/v4",  # international endpoint (z.ai keys)
             "zhipu_api_key",
             "glm-4.7-flash",
             "GLM 4.7 Flash",
@@ -395,13 +395,22 @@ PROVIDERS.update(
             "SambaNova",
             "https://api.sambanova.ai/v1",
             "sambanova_api_key",
-            "Meta-Llama-3.3-70B-Instruct",
-            "Llama 3.3 70B",
+            "gpt-oss-120b",
+            "GPT-OSS 120B",
             128_000,
             "Free tier with per-minute limits.",
             "See SambaNova's terms.",
         ),
     }
+)
+_sn = PROVIDERS["sambanova"]
+_sn.info = replace(  # type: ignore[union-attr]
+    _sn.info,
+    models=(
+        *_sn.info.models,
+        ModelInfo("GLM-5.3", "GLM 5.3", 128_000),
+        ModelInfo("MiniMax-M3.1-Flash", "MiniMax Flash", 128_000),
+    ),
 )
 _sf = PROVIDERS["siliconflow"]
 _sf.info = replace(  # type: ignore[union-attr]
@@ -417,8 +426,7 @@ AUTO_ORDER = [
     "gemini",
     "cerebras",
     "mistral",
-    "sambanova",
-    "zhipu",
+    "zhipu",  # sambanova left out: its API now asks for a payment method (402)
     "siliconflow",
     "cloudflare",
     "openrouter",
