@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
+import { ImageGrid } from '@/components/ImageGrid'
+import { Markdown } from '@/components/Markdown'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { motion } from 'motion/react'
 import { CheckCircle2, CircleDashed, ExternalLink, OctagonX, XCircle } from 'lucide-react'
@@ -167,22 +169,9 @@ function StepIcon({ status }: { status: Step['status'] }) {
 
 /** Render report text with [n] citations as links to the source list. Text is rendered as text (no HTML). */
 function CitedText({ text, sources }: { text: string; sources: Source[] }) {
-  const parts = text.split(/(\[\d{1,3}\])/g)
-  return (
-    <p className="whitespace-pre-wrap text-sm leading-relaxed">
-      {parts.map((p, i) => {
-        const m = /^\[(\d{1,3})\]$/.exec(p)
-        const src = m ? sources[Number(m[1]) - 1] : undefined
-        return src ? (
-          <a key={i} href={`#source-${m![1]}`} className="text-primary-strong hover:underline" title={src.title}>
-            {p}
-          </a>
-        ) : (
-          <span key={i}>{p}</span>
-        )
-      })}
-    </p>
-  )
+  // Turn [n] into links to the source list, then render formatted text like chat.
+  const md = text.replace(/\[(\d{1,3})\]/g, (m, n: string) => (sources[Number(n) - 1] ? `[[${n}]](#source-${n})` : m))
+  return <Markdown text={md} />
 }
 
 export function RunDetailPage() {
@@ -258,6 +247,7 @@ export function RunDetailPage() {
                 <CitedText text={r.result.explanation ?? ''} sources={sources} />
               </div>
             ) : null}
+            {r.kind === 'research' ? <ImageGrid query={r.title} /> : null}
             {r.result.report ? <CitedText text={r.result.report} sources={sources} /> : null}
             <div>
               <h3 className="mb-2 text-sm font-medium">Sources</h3>

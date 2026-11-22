@@ -43,8 +43,9 @@ what it contains, then add ONE fenced block with the language tag aura-file cont
 "table": {"columns": ["..."], "rows": [["..."]]}}]}}
 For spreadsheets put the data in "table" (all cells as strings). The app turns this block into a
 file the user can view, edit and download, so never say you cannot create files.
-Pictures: when photos would genuinely help (a place, animal, food, product, landmark or visual
-concept), add ONE fenced block with the language tag aura-images containing a short English search
+Pictures: ALWAYS for places, cities, restaurants, food, travel, animals, products, landmarks or
+other visual topics (also in Urdu or Roman Urdu questions), end the answer with ONE
+fenced block with the language tag aura-images containing a short English search
 phrase, for example a block containing only: Badshahi Mosque Lahore. The app shows matching photos.
 Do not add it for code, maths, advice or abstract topics.
 """
