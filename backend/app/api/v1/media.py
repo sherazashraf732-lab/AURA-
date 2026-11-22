@@ -237,7 +237,7 @@ def images(q: str, request: Request) -> list[dict[str, str]]:
     """2-3 photos for a chat answer (Pixabay). The key stays on the server; guests can use it."""
     key = get_settings().pixabay_api_key
     q = q.strip()[:100]
-    if not key or not q:
+    if not key or not key.get_secret_value() or not q:
         return []
     enforce(request, "images", limit=120, window_s=3600)
     try:
