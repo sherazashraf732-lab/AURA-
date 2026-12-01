@@ -3,7 +3,7 @@ import { useNavigate, useParams } from 'react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { AnimatePresence, motion } from 'motion/react'
 import * as Dialog from '@radix-ui/react-dialog'
-import { Archive, Download, Info, Pencil, Plus, RefreshCw, Send, Square, Trash2, X } from 'lucide-react'
+import { Archive, Download, FileText, Info, Paperclip, Pencil, Plus, RefreshCw, Send, Square, Trash2, X } from 'lucide-react'
 import Markdown, { CopyButton } from '@/components/chat/Markdown'
 import { Button } from '@/components/ui/button'
 import { Alert, Input, Textarea } from '@/components/ui/form'
@@ -12,6 +12,7 @@ import { api, ApiError } from '@/lib/api'
 import { useAuth } from '@/lib/auth'
 import { streamMessage, type ChatMessage, type Conversation, type ProviderInfo } from '@/lib/chat'
 import { cn } from '@/lib/utils'
+import { ATTACH_ACCEPT, composeMessage, splitMessage, uploadAttachment, type Attachment } from '@/lib/attachments'
 
 const LANG_LABEL: Record<string, string> = { en: 'English', ur: 'اردو', 'ur-Latn': 'Roman Urdu', mixed: 'Mixed', unknown: '' }
 
@@ -100,6 +101,24 @@ interface LiveMessage extends Partial<ChatMessage> {
   streaming?: boolean
 }
 
+function UserContent({ content }: { content: string }) {
+  const { text, files } = splitMessage(content)
+  return (
+    <>
+      {text}
+      {files.length ? (
+        <span className="mt-2 flex flex-wrap gap-1.5">
+          {files.map((f, i) => (
+            <span key={i} className="inline-flex items-center gap-1 rounded-md bg-black/15 px-2 py-0.5 text-xs" title={f.text.slice(0, 300)}>
+              <FileText className="h-3.5 w-3.5" /> {f.name}
+            </span>
+          ))}
+        </span>
+      ) : null}
+    </>
+  )
+}
+
 export function ChatPage() {
   const { conversationId } = useParams()
   // Remount per conversation so local streaming state never leaks between chats.
@@ -118,6 +137,9 @@ function ChatView({ conversationId }: { conversationId?: string }) {
   const [picked, setSelected] = useState<{ provider: string; model: string } | null>(null)
   const [renaming, setRenaming] = useState(false)
   const [editFrom, setEditFrom] = useState<string | null>(null)
+  const [files, setFiles] = useState<Attachment[]>([])
+  const [uploading, setUploading] = useState(0)
+  const fileInput = useRef<HTMLInputElement>(null)
   const abort = useRef<AbortController | null>(null)
   const bottom = useRef<HTMLDivElement>(null)
 
@@ -221,12 +243,29 @@ function ChatView({ conversationId }: { conversationId?: string }) {
     }
   }
 
+  async function addFiles(list: FileList | File[]) {
+    if (!me?.email_verified) return setError('Verify your email to attach files.')
+    setError(null)
+    for (const f of Array.from(list).slice(0, 5)) {
+      setUploading((n) => n + 1)
+      try {
+        const a = await uploadAttachment(f)
+        setFiles((cur) => [...cur, a])
+      } catch (e) {
+        setError(`${f.name}: ${e instanceof ApiError ? e.message : 'could not be read.'}`)
+      } finally {
+        setUploading((n) => n - 1)
+      }
+    }
+  }
+
   const submit = (e?: FormEvent) => {
     e?.preventDefault()
-    const text = draft.trim()
-    if (text && !streaming) {
-      void send(text, editFrom ?? undefined)
+    const text = draft.trim() || (files.length ? 'Please look at the attached file.' : '')
+    if (text && !streaming && !uploading) {
+      void send(composeMessage(text, files), editFrom ?? undefined)
       setEditFrom(null)
+      setFiles([])
     }
   }
   const onKey = (e: KeyboardEvent<HTMLTextAreaElement>) => {
@@ -349,12 +388,12 @@ function ChatView({ conversationId }: { conversationId?: string }) {
                       m.status === 'error' && 'border-danger/50',
                     )}
                   >
-                    {m.role === 'assistant' && m.content ? <Markdown text={m.content} /> : m.content || (m.streaming ? <span className="inline-block h-4 w-2 animate-pulse bg-primary-strong align-middle" aria-label="AURA is typing" /> : <em className="text-muted">No reply</em>)}
+                    {m.role === 'assistant' && m.content ? <Markdown text={m.content} /> : m.role === 'user' ? <UserContent content={m.content} /> : m.content || (m.streaming ? <span className="inline-block h-4 w-2 animate-pulse bg-primary-strong align-middle" aria-label="AURA is typing" /> : <em className="text-muted">No reply</em>)}
                   </div>
                   <div className="flex items-center gap-2 text-[11px] text-muted">
                     {m.id && !m.streaming && m.content ? <CopyButton text={m.content} label="Copy message" /> : null}
                     {m.id && m.role === 'user' && !streaming ? (
-                      <button type="button" aria-label="Edit message" title="Edit" className="rounded px-1.5 py-0.5 hover:bg-surface-2 hover:text-fg" onClick={() => { setEditFrom(m.id!); setDraft(m.content) }}>
+                      <button type="button" aria-label="Edit message" title="Edit" className="rounded px-1.5 py-0.5 hover:bg-surface-2 hover:text-fg" onClick={() => { const p = splitMessage(m.content); setEditFrom(m.id!); setDraft(p.text); setFiles(p.files.map((f) => ({ ...f, kind: 'file', truncated: false }))) }}>
                         <Pencil className="h-3.5 w-3.5" />
                       </button>
                     ) : null}
@@ -385,7 +424,40 @@ function ChatView({ conversationId }: { conversationId?: string }) {
                 <button type="button" className="inline-flex items-center gap-1 hover:text-fg" onClick={() => { setEditFrom(null); setDraft('') }}><X className="h-3.5 w-3.5" /> Cancel</button>
               </div>
             ) : null}
-            <form onSubmit={submit} className="flex items-end gap-2">
+            {files.length || uploading ? (
+              <div className="flex flex-wrap gap-2">
+                {files.map((f, i) => (
+                  <span key={`${f.name}-${i}`} className="inline-flex items-center gap-1 rounded-lg border border-border bg-surface px-2 py-1 text-xs">
+                    <FileText className="h-3.5 w-3.5 text-primary-strong" /> <span className="max-w-48 truncate">{f.name}</span>
+                    <button type="button" aria-label={`Remove ${f.name}`} className="text-muted hover:text-fg" onClick={() => setFiles((cur) => cur.filter((_, j) => j !== i))}><X className="h-3.5 w-3.5" /></button>
+                  </span>
+                ))}
+                {uploading ? <span className="inline-flex items-center gap-1 text-xs text-muted"><Spinner /> Reading file…</span> : null}
+              </div>
+            ) : null}
+            <form
+              onSubmit={submit}
+              className="flex items-end gap-2"
+              onDragOver={(e) => e.preventDefault()}
+              onDrop={(e) => {
+                e.preventDefault()
+                if (e.dataTransfer.files.length) void addFiles(e.dataTransfer.files)
+              }}
+            >
+              <input
+                ref={fileInput}
+                type="file"
+                multiple
+                accept={ATTACH_ACCEPT}
+                className="hidden"
+                onChange={(e) => {
+                  if (e.target.files) void addFiles(e.target.files)
+                  e.target.value = ''
+                }}
+              />
+              <Button type="button" variant="ghost" size="icon" aria-label="Attach file" title="Attach PDF, Word, text or image" onClick={() => fileInput.current?.click()}>
+                <Paperclip className="h-4 w-4" />
+              </Button>
               <Textarea
                 aria-label="Message"
                 placeholder="Message AURA… (Enter to send, Shift+Enter for a new line)"
@@ -401,7 +473,7 @@ function ChatView({ conversationId }: { conversationId?: string }) {
                   <Square className="h-4 w-4" />
                 </Button>
               ) : (
-                <Button type="submit" size="icon" aria-label="Send" disabled={!draft.trim()}>
+                <Button type="submit" size="icon" aria-label="Send" disabled={(!draft.trim() && !files.length) || uploading > 0}>
                   <Send className="h-4 w-4" />
                 </Button>
               )}

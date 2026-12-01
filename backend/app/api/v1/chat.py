@@ -215,7 +215,8 @@ def truncate_messages(
 
 
 class SendIn(BaseModel):
-    content: str = Field(min_length=1, max_length=20000)
+    # Typed text is capped at 20k in the UI; attached file text can add up to ~30k more.
+    content: str = Field(min_length=1, max_length=52000)
 
 
 @router.post("/conversations/{conversation_id}/messages")
