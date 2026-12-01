@@ -32,6 +32,7 @@ class RunIn(BaseModel):
     model: str = "aura-mock-1"
     search_provider: str | None = None
     project_id: UUID | None = None
+    deep: bool = False  # Deep Research: more searches, a follow-up round, a longer report
 
 
 class StepOut(BaseModel):
@@ -114,7 +115,7 @@ def create_run(body: RunIn, user: VerifiedUser, db: DbSession) -> RunOut:
         project_id=body.project_id,
         kind=body.kind,
         title=body.text.strip().splitlines()[0][:300],
-        input={"text": body.text},
+        input={"text": body.text, "deep": body.deep and body.kind == "research"},
         provider=body.provider,
         model=body.model,
         search_provider=search.id,

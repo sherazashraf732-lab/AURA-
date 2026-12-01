@@ -13,6 +13,7 @@ import { Spinner } from '@/components/ui/card'
 // Route-level code splitting keeps the first load small on slow connections.
 const SharedChatPage = lazy(() => import('@/pages/SharedChatPage').then((m) => ({ default: m.SharedChatPage })))
 const ImagesPage = lazy(() => import('@/pages/ImagesPage').then((m) => ({ default: m.ImagesPage })))
+const AssistantsPage = lazy(() => import('@/pages/AssistantsPage').then((m) => ({ default: m.AssistantsPage })))
 const ChatPage = lazy(() => import('@/pages/ChatPage').then((m) => ({ default: m.ChatPage })))
 const MemoryPage = lazy(() => import('@/pages/MemoryPage').then((m) => ({ default: m.MemoryPage })))
 const ProjectsPage = lazy(() => import('@/pages/ProjectsPage').then((m) => ({ default: m.ProjectsPage })))
@@ -79,6 +80,7 @@ export function AppRoutes() {
         <Route path="workflows" element={<WorkflowsPage />} />
         <Route path="usage" element={<UsagePage />} />
         <Route path="images" element={<ImagesPage />} />
+        <Route path="assistants" element={<AssistantsPage />} />
         <Route path="admin" element={<AdminPage />} />
         <Route path="security" element={<SecurityPage />} />
         <Route path="arena" element={<ArenaPage />} />

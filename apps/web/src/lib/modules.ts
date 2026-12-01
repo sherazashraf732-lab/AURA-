@@ -12,6 +12,7 @@ import {
   Gauge,
   GitBranch,
   Image,
+  Sparkles,
   ImagePlus,
   LayoutDashboard,
   Mic,
@@ -48,6 +49,7 @@ export interface ModuleInfo {
 export const MODULES: ModuleInfo[] = [
   { id: 'dashboard', name: 'Dashboard', path: '/app', icon: LayoutDashboard, status: 'live', phase: 3, summary: 'Overview of your workspace and usage.' },
   { id: 'chat', name: 'Chat', path: '/app/chat', icon: MessagesSquare, status: 'live', phase: 6, summary: 'Universal assistant with multiple model providers.' },
+  { id: 'assistants', name: 'Assistants', path: '/app/assistants', icon: Sparkles, status: 'live', phase: 15, summary: 'Your own AI helpers with saved instructions.' },
   { id: 'projects', name: 'Projects', path: '/app/projects', icon: FolderKanban, status: 'live', phase: 7, summary: 'Group chats, files and instructions; resume work later (A1).' },
   { id: 'memory', name: 'Memory', path: '/app/memory', icon: Brain, status: 'live', phase: 7, summary: 'View, edit, disable and delete what AURA remembers (A2).' },
   { id: 'research', name: 'AI Research', path: '/app/research', icon: Search, status: 'live', phase: 8, summary: 'Planned research with cited sources (M01).' },
