@@ -6,7 +6,6 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from app.database.session import Base, IdMixin, TimestampMixin, utcnow
 
-
 GUEST_EMAIL_DOMAIN = "@guest.aura.invalid"
 
 

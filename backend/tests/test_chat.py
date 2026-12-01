@@ -289,7 +289,10 @@ def test_share_link_is_read_only_hides_files_and_can_be_revoked(db: Session) -> 
     assert r.status_code == 200
     body = r.json()
     assert len(body["messages"]) == 2
-    assert "TOP SECRET" not in json.dumps(body) and "[Attached: secret.txt]" in body["messages"][0]["content"]
+    assert (
+        "TOP SECRET" not in json.dumps(body)
+        and "[Attached: secret.txt]" in body["messages"][0]["content"]
+    )
     assert api.delete(f"/conversations/{cid}/share").status_code == 204
     assert public.get(f"/api/v1/shared/{token}").status_code == 404
     other = make_user(db, "other@example.com")

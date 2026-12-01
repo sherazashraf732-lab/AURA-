@@ -196,7 +196,9 @@ def test_guest_mode_then_claim_keeps_account(api: Api, db: Session) -> None:
     claimed = r.json()
     assert claimed["id"] == me["id"] and claimed["is_guest"] is False
     assert claimed["email"] == "g@example.com" and claimed["email_verified"] is False
-    assert api.post("/auth/verify-email", {"token": last_link(db, "g@example.com")}).status_code == 200
+    assert (
+        api.post("/auth/verify-email", {"token": last_link(db, "g@example.com")}).status_code == 200
+    )
     ids = [c["id"] for c in api.get("/conversations").json()]
     assert conv["id"] in ids
     # A claimed account cannot be claimed again.

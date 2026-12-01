@@ -7,7 +7,14 @@ from app.core.config import get_settings
 from app.core.errors import AppError
 from app.core.security import hash_password, hash_token, needs_rehash, new_token, verify_password
 from app.database.session import utcnow
-from app.models.identity import GUEST_EMAIL_DOMAIN, AuditEvent, AuthSession, EmailToken, User, Workspace
+from app.models.identity import (
+    GUEST_EMAIL_DOMAIN,
+    AuditEvent,
+    AuthSession,
+    EmailToken,
+    User,
+    Workspace,
+)
 from app.services.mailer import get_mailer
 
 GENERIC_LOGIN_ERROR = "Email or password is incorrect."
@@ -170,7 +177,9 @@ def create_guest(db: Session, user_agent: str | None) -> tuple[User, str]:
     """Anonymous account: no email, no password. Can be turned into a real account later."""
     user = User(
         email=f"guest-{new_token()[:24].lower()}{GUEST_EMAIL_DOMAIN}",
-        password_hash=hash_password(new_token()),  # random, never shown: password login is impossible
+        password_hash=hash_password(
+            new_token()
+        ),  # random, never shown: password login is impossible
         display_name="Guest",
         email_verified_at=utcnow(),
     )
