@@ -70,11 +70,19 @@ export function SignupPage() {
   const [website, setWebsite] = useState('') // honeypot, invisible to people
   const [done, setDone] = useState<string | null>(null)
   const { busy, error, run } = useSubmit()
+  const { me, refresh } = useAuth()
+  const isGuest = !!me?.is_guest
   const tooShort = password.length > 0 && password.length < 10
 
   const submit = (e: FormEvent) => {
     e.preventDefault()
     void run(async () => {
+      if (isGuest) {
+        await api('/auth/claim', { json: { email, password, display_name: name, accept_terms: terms } })
+        await refresh()
+        setDone('Your guest chats are now saved to this account.')
+        return
+      }
       const r = await api<{ message: string }>('/auth/signup', { json: { email, password, display_name: name, accept_terms: terms, website } })
       setDone(r.message)
     })
@@ -89,7 +97,7 @@ export function SignupPage() {
     )
 
   return (
-    <AuthLayout title="Create your account" subtitle="Free during the beta. Usage limits apply.">
+    <AuthLayout title={isGuest ? 'Save your guest chats' : 'Create your account'} subtitle={isGuest ? 'Everything you did as a guest moves into this account.' : 'Free during the beta. Usage limits apply.'}>
       <form onSubmit={submit} className="space-y-4" noValidate>
         {error ? <Alert tone="error">{error}</Alert> : null}
         <Field label="Name" htmlFor="name">

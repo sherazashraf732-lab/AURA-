@@ -257,3 +257,43 @@ def test_auto_unavailable_without_keys(db: Session) -> None:
     api = make_user(db)
     auto = next(p for p in api.get("/models").json() if p["id"] == "auto")
     assert auto["available"] is False
+
+
+def test_truncate_from_message_for_edit_and_regenerate(db: Session) -> None:
+    api = make_user(db)
+    cid = new_chat(api)
+    send(api, cid, "first question")
+    send(api, cid, "second question")
+    msgs = api.get(f"/conversations/{cid}/messages").json()
+    assert len(msgs) == 4
+    assert api.delete(f"/conversations/{cid}/messages/{msgs[2]['id']}/onward").status_code == 204
+    left = api.get(f"/conversations/{cid}/messages").json()
+    assert [m["content"] for m in left][:1] == ["first question"] and len(left) == 2
+    other = make_user(db, "other@example.com")
+    r = other.delete(f"/conversations/{cid}/messages/{msgs[0]['id']}/onward")
+    assert r.status_code == 404
+
+
+def test_share_link_is_read_only_hides_files_and_can_be_revoked(db: Session) -> None:
+    api = make_user(db)
+    cid = new_chat(api)
+    send(api, cid, 'check this\n\n<<<AURA_FILE name="secret.txt">>>\nTOP SECRET\n<<<END_FILE>>>')
+    token = api.post(f"/conversations/{cid}/share").json()["token"]
+    assert api.get(f"/conversations/{cid}").json()["shared"] is True
+    from fastapi.testclient import TestClient
+
+    from app.main import app
+
+    public = TestClient(app)
+    r = public.get(f"/api/v1/shared/{token}")
+    assert r.status_code == 200
+    body = r.json()
+    assert len(body["messages"]) == 2
+    assert (
+        "TOP SECRET" not in json.dumps(body)
+        and "[Attached: secret.txt]" in body["messages"][0]["content"]
+    )
+    assert api.delete(f"/conversations/{cid}/share").status_code == 204
+    assert public.get(f"/api/v1/shared/{token}").status_code == 404
+    other = make_user(db, "other@example.com")
+    assert other.post(f"/conversations/{cid}/share").status_code == 404

@@ -39,6 +39,7 @@ function renderAt(path: string) {
 const me = {
   id: '1', email: 'u@example.com', display_name: 'Sam', role: 'user', email_verified: true,
   language_override: null, memory_enabled: true, auto_continuation: true, provider_consent_at: null,
+  is_guest: false,
 }
 
 afterEach(() => vi.unstubAllGlobals())
@@ -48,11 +49,21 @@ describe('AURA web shell', () => {
     mockFetch({ '/auth/me': null })
     renderAt('/')
     expect(await screen.findByRole('heading', { name: 'Your AI Powerhouse' })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Join the beta' })).toHaveAttribute('href', '/signup')
+    expect(screen.getByRole('link', { name: 'Try as guest' })).toHaveAttribute('href', '/app/chat')
   })
 
-  it('protected routes redirect to sign in', async () => {
-    mockFetch({ '/auth/me': null })
+  it('signed-out visitors enter as a guest without signing up', async () => {
+    const calls = mockFetch({ '/auth/me': null, '/auth/guest': { ...me, display_name: 'Guest', is_guest: true } })
+    renderAt('/app')
+    expect(await screen.findByText(/Guest mode/)).toBeInTheDocument()
+    expect(calls.some((c) => c.url.endsWith('/auth/guest') && c.init?.method === 'POST')).toBe(true)
+  })
+
+  it('falls back to sign in when guest mode is unavailable', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (url: string) =>
+      url.endsWith('/auth/guest')
+        ? new Response('{}', { status: 429, headers: { 'content-type': 'application/json' } })
+        : new Response('null', { status: 200, headers: { 'content-type': 'application/json' } })))
     renderAt('/app')
     expect(await screen.findByRole('heading', { name: 'Welcome back' })).toBeInTheDocument()
   })

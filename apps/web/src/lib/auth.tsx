@@ -8,6 +8,7 @@ export interface Me {
   display_name: string
   role: 'user' | 'admin'
   email_verified: boolean
+  is_guest: boolean
   language_override: 'en' | 'ur' | 'ur-Latn' | null
   memory_enabled: boolean
   auto_continuation: boolean
@@ -19,6 +20,7 @@ interface AuthState {
   loading: boolean
   refresh: () => Promise<void>
   logout: () => Promise<void>
+  startGuest: () => Promise<void>
 }
 
 const AuthContext = createContext<AuthState | null>(null)
@@ -31,6 +33,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     loading: q.isPending,
     refresh: async () => {
       await qc.invalidateQueries({ queryKey: ['me'] })
+    },
+    startGuest: async () => {
+      const me = await api<Me>('/auth/guest', { method: 'POST' })
+      qc.setQueryData(['me'], me)
     },
     logout: async () => {
       await api('/auth/logout', { method: 'POST' })

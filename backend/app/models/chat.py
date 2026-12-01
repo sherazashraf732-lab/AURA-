@@ -25,6 +25,8 @@ class Conversation(IdMixin, TimestampMixin, Base):
         ForeignKey("conversation_summaries.id", ondelete="SET NULL", use_alter=True)
     )
     language_override: Mapped[str | None] = mapped_column(String(16), default=None)
+    # Read-only public link. Stored hashed; None means the chat is not shared.
+    share_token_hash: Mapped[str | None] = mapped_column(String(64), unique=True, default=None)
 
     __table_args__ = (Index("ix_conversations_owner_updated", "owner_id", "updated_at"),)
 

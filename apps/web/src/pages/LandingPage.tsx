@@ -26,7 +26,7 @@ export function LandingPage() {
           ) : (
             <>
               <Button asChild variant="ghost"><Link to="/login">Sign in</Link></Button>
-              <Button asChild><Link to="/signup">Join the beta</Link></Button>
+              <Button asChild><Link to="/app/chat">Try as guest</Link></Button>
             </>
           )}
         </nav>
@@ -42,7 +42,7 @@ export function LandingPage() {
           Conversations, research, documents and data in one calm, private workspace.
         </motion.p>
         <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.45 }} className="mt-8 flex justify-center gap-3">
-          <Button asChild size="lg"><Link to={me ? '/app' : '/signup'}>{me ? 'Open workspace' : 'Get started free'}</Link></Button>
+          <Button asChild size="lg"><Link to="/app/chat">{me ? 'Open workspace' : 'Start chatting'}</Link></Button>
         </motion.div>
         <p className="mt-3 text-xs text-muted">Public beta. Free usage limits apply; no payment details are ever requested.</p>
         <p className="mt-2 text-xs"><Link className="text-muted hover:underline" to="/privacy">Privacy</Link> · <Link className="text-muted hover:underline" to="/terms">Terms</Link></p>

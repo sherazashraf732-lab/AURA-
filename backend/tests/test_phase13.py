@@ -231,3 +231,14 @@ def test_knowledge_graph_from_documents(db: Session) -> None:
 
 def test_entity_heuristic() -> None:
     assert entities("Bank of England and Ali met.") == ["Bank of England", "Ali"]
+
+
+def test_chat_attachment_reads_documents_and_images(db: Session) -> None:
+    api = make_user(db)
+    r = post_file(api, "/media/attach", "notes.txt", b"Meeting at 5pm with Ali.")
+    assert r.status_code == 200
+    assert r.json()["text"] == "Meeting at 5pm with Ali." and r.json()["kind"] == "txt"
+    r = post_file(api, "/media/attach", "photo.png", png())
+    assert r.status_code == 200 and r.json()["kind"] == "image" and r.json()["text"]
+    assert post_file(api, "/media/attach", "x.exe", b"MZ....").status_code == 415
+    assert post_file(api, "/media/attach", "fake.pdf", b"hello").status_code == 415

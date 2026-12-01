@@ -7,7 +7,14 @@ from app.core.config import get_settings
 from app.core.errors import AppError
 from app.core.security import hash_password, hash_token, needs_rehash, new_token, verify_password
 from app.database.session import utcnow
-from app.models.identity import AuditEvent, AuthSession, EmailToken, User, Workspace
+from app.models.identity import (
+    GUEST_EMAIL_DOMAIN,
+    AuditEvent,
+    AuthSession,
+    EmailToken,
+    User,
+    Workspace,
+)
 from app.services.mailer import get_mailer
 
 GENERIC_LOGIN_ERROR = "Email or password is incorrect."
@@ -148,6 +155,12 @@ def login(db: Session, email: str, password: str, user_agent: str | None) -> tup
         raise AppError("account_suspended", "This account is suspended.", 403)
     if needs_rehash(user.password_hash):
         user.password_hash = hash_password(password)
+    token = _new_session(db, user, user_agent)
+    audit(db, "user.login", user)
+    return user, token
+
+
+def _new_session(db: Session, user: User, user_agent: str | None) -> str:
     token = new_token()
     db.add(
         AuthSession(
@@ -157,8 +170,42 @@ def login(db: Session, email: str, password: str, user_agent: str | None) -> tup
             user_agent=(user_agent or "")[:255],
         )
     )
-    audit(db, "user.login", user)
-    return user, token
+    return token
+
+
+def create_guest(db: Session, user_agent: str | None) -> tuple[User, str]:
+    """Anonymous account: no email, no password. Can be turned into a real account later."""
+    user = User(
+        email=f"guest-{new_token()[:24].lower()}{GUEST_EMAIL_DOMAIN}",
+        password_hash=hash_password(
+            new_token()
+        ),  # random, never shown: password login is impossible
+        display_name="Guest",
+        email_verified_at=utcnow(),
+    )
+    db.add(user)
+    db.flush()
+    db.add(Workspace(owner_id=user.id, name="Personal"))
+    audit(db, "user.guest_created", user)
+    return user, _new_session(db, user, user_agent)
+
+
+def claim_guest(db: Session, user: User, email: str, password: str, display_name: str) -> None:
+    """Turn the signed-in guest into a normal account, keeping every chat and file."""
+    if not user.is_guest:
+        raise AppError("not_guest", "This account already has an email.", 409)
+    email = normalize_email(email)
+    if email.endswith(GUEST_EMAIL_DOMAIN):
+        raise AppError("invalid_email", "Use a real email address.", 422)
+    validate_password(password, email)
+    if db.scalar(select(User).where(User.email == email)) is not None:
+        raise AppError("email_taken", "That email already has an account. Sign in instead.", 409)
+    user.email = email
+    user.password_hash = hash_password(password)
+    user.display_name = display_name.strip()[:80] or email.split("@")[0]
+    user.email_verified_at = None
+    audit(db, "user.guest_claimed", user)
+    send_verification(db, user)
 
 
 def session_user(db: Session, token: str) -> User | None:
