@@ -200,6 +200,20 @@ def list_messages(conversation_id: UUID, user: CurrentUser, db: DbSession) -> li
     return [MessageOut.model_validate(m, from_attributes=True) for m in rows]
 
 
+@router.delete("/conversations/{conversation_id}/messages/{message_id}/onward", status_code=204)
+def truncate_messages(
+    conversation_id: UUID, message_id: UUID, user: CurrentUser, db: DbSession
+) -> None:
+    """Delete a message and everything after it (used by Edit and Regenerate)."""
+    c = svc.get_conversation(db, user, conversation_id)
+    m = db.get(Message, message_id)
+    if m is None or m.conversation_id != c.id:
+        raise AppError("not_found", "Message not found.", 404)
+    db.execute(
+        delete(Message).where(Message.conversation_id == c.id, Message.created_at >= m.created_at)
+    )
+
+
 class SendIn(BaseModel):
     content: str = Field(min_length=1, max_length=20000)
 

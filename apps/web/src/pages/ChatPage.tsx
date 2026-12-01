@@ -3,7 +3,8 @@ import { useNavigate, useParams } from 'react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { AnimatePresence, motion } from 'motion/react'
 import * as Dialog from '@radix-ui/react-dialog'
-import { Archive, Download, Info, Pencil, Plus, Send, Square, Trash2 } from 'lucide-react'
+import { Archive, Download, Info, Pencil, Plus, RefreshCw, Send, Square, Trash2, X } from 'lucide-react'
+import Markdown, { CopyButton } from '@/components/chat/Markdown'
 import { Button } from '@/components/ui/button'
 import { Alert, Input, Textarea } from '@/components/ui/form'
 import { Badge, EmptyState, Spinner } from '@/components/ui/card'
@@ -116,6 +117,7 @@ function ChatView({ conversationId }: { conversationId?: string }) {
   const [consentFor, setConsentFor] = useState<ProviderInfo | null>(null)
   const [picked, setSelected] = useState<{ provider: string; model: string } | null>(null)
   const [renaming, setRenaming] = useState(false)
+  const [editFrom, setEditFrom] = useState<string | null>(null)
   const abort = useRef<AbortController | null>(null)
   const bottom = useRef<HTMLDivElement>(null)
 
@@ -161,11 +163,19 @@ function ChatView({ conversationId }: { conversationId?: string }) {
     return c.id
   }
 
-  async function send(text: string) {
+  async function send(text: string, truncateFrom?: string) {
     if (!me?.email_verified) return setError('Verify your email to start chatting.')
     if (providerInfo?.requires_consent && !me.provider_consent_at) return setConsentFor(providerInfo)
     setError(null)
     setNotice(null)
+    if (truncateFrom && conversationId) {
+      try {
+        await api(`/conversations/${conversationId}/messages/${truncateFrom}/onward`, { method: 'DELETE' })
+        await qc.refetchQueries({ queryKey: ['messages', conversationId] })
+      } catch (e) {
+        return setError(e instanceof ApiError ? e.message : 'Could not update the chat.')
+      }
+    }
     let cid: string
     try {
       cid = await ensureConversation()
@@ -214,7 +224,10 @@ function ChatView({ conversationId }: { conversationId?: string }) {
   const submit = (e?: FormEvent) => {
     e?.preventDefault()
     const text = draft.trim()
-    if (text && !streaming) void send(text)
+    if (text && !streaming) {
+      void send(text, editFrom ?? undefined)
+      setEditFrom(null)
+    }
   }
   const onKey = (e: KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === 'Enter' && !e.shiftKey) {
@@ -227,6 +240,12 @@ function ChatView({ conversationId }: { conversationId?: string }) {
     ...(history.data ?? []).map((m) => ({ ...m, key: m.id })),
     ...live,
   ]
+  const lastAssistant = live.length === 0 ? [...messages].reverse().find((m) => m.role === 'assistant') : undefined
+  const regenerate = () => {
+    const i = messages.findIndex((m) => m.key === lastAssistant?.key)
+    const prompt = [...messages.slice(0, i)].reverse().find((m) => m.role === 'user')
+    if (prompt?.id && !streaming) void send(prompt.content, prompt.id)
+  }
 
   return (
     <div className="flex h-full">
@@ -325,14 +344,25 @@ function ChatView({ conversationId }: { conversationId?: string }) {
                   <div
                     lang={m.language === 'ur' ? 'ur' : undefined}
                     className={cn(
-                      'max-w-[85%] whitespace-pre-wrap break-words rounded-2xl px-4 py-2.5 text-sm leading-relaxed',
-                      m.role === 'user' ? 'bg-primary text-primary-fg' : 'border border-border bg-surface',
+                      'max-w-[85%] break-words rounded-2xl px-4 py-2.5 text-sm leading-relaxed',
+                      m.role === 'user' ? 'whitespace-pre-wrap bg-primary text-primary-fg' : 'border border-border bg-surface',
                       m.status === 'error' && 'border-danger/50',
                     )}
                   >
-                    {m.content || (m.streaming ? <span className="inline-block h-4 w-2 animate-pulse bg-primary-strong align-middle" aria-label="AURA is typing" /> : <em className="text-muted">No reply</em>)}
+                    {m.role === 'assistant' && m.content ? <Markdown text={m.content} /> : m.content || (m.streaming ? <span className="inline-block h-4 w-2 animate-pulse bg-primary-strong align-middle" aria-label="AURA is typing" /> : <em className="text-muted">No reply</em>)}
                   </div>
-                  <div className="flex gap-2 text-[11px] text-muted">
+                  <div className="flex items-center gap-2 text-[11px] text-muted">
+                    {m.id && !m.streaming && m.content ? <CopyButton text={m.content} label="Copy message" /> : null}
+                    {m.id && m.role === 'user' && !streaming ? (
+                      <button type="button" aria-label="Edit message" title="Edit" className="rounded px-1.5 py-0.5 hover:bg-surface-2 hover:text-fg" onClick={() => { setEditFrom(m.id!); setDraft(m.content) }}>
+                        <Pencil className="h-3.5 w-3.5" />
+                      </button>
+                    ) : null}
+                    {m.key === lastAssistant?.key && m.id && !streaming ? (
+                      <button type="button" aria-label="Regenerate answer" title="Regenerate" className="rounded px-1.5 py-0.5 hover:bg-surface-2 hover:text-fg" onClick={regenerate}>
+                        <RefreshCw className="h-3.5 w-3.5" />
+                      </button>
+                    ) : null}
                     {m.language && LANG_LABEL[m.language] ? <span>{LANG_LABEL[m.language]}</span> : null}
                     {m.role === 'assistant' && m.model ? <span>{m.model}</span> : null}
                     {m.status === 'stopped' ? <span>Stopped</span> : null}
@@ -349,6 +379,12 @@ function ChatView({ conversationId }: { conversationId?: string }) {
           <div className="mx-auto max-w-3xl space-y-2">
             {notice ? <Alert tone="info">{notice}</Alert> : null}
             {error ? <Alert tone="error">{error}</Alert> : null}
+            {editFrom ? (
+              <div className="flex items-center gap-2 text-xs text-muted">
+                Editing a message. Sending replaces it and every reply after it.
+                <button type="button" className="inline-flex items-center gap-1 hover:text-fg" onClick={() => { setEditFrom(null); setDraft('') }}><X className="h-3.5 w-3.5" /> Cancel</button>
+              </div>
+            ) : null}
             <form onSubmit={submit} className="flex items-end gap-2">
               <Textarea
                 aria-label="Message"

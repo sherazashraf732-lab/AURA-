@@ -257,3 +257,18 @@ def test_auto_unavailable_without_keys(db: Session) -> None:
     api = make_user(db)
     auto = next(p for p in api.get("/models").json() if p["id"] == "auto")
     assert auto["available"] is False
+
+
+def test_truncate_from_message_for_edit_and_regenerate(db: Session) -> None:
+    api = make_user(db)
+    cid = new_chat(api)
+    send(api, cid, "first question")
+    send(api, cid, "second question")
+    msgs = api.get(f"/conversations/{cid}/messages").json()
+    assert len(msgs) == 4
+    assert api.delete(f"/conversations/{cid}/messages/{msgs[2]['id']}/onward").status_code == 204
+    left = api.get(f"/conversations/{cid}/messages").json()
+    assert [m["content"] for m in left][:1] == ["first question"] and len(left) == 2
+    other = make_user(db, "other@example.com")
+    r = other.delete(f"/conversations/{cid}/messages/{msgs[0]['id']}/onward")
+    assert r.status_code == 404
