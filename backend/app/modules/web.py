@@ -11,7 +11,7 @@ import re
 import socket
 from dataclasses import dataclass
 from typing import Protocol
-from urllib.parse import urljoin, urlparse
+from urllib.parse import parse_qs, urljoin, urlparse
 
 import httpx
 
@@ -118,6 +118,69 @@ class ExaSearch:
         ]
 
 
+class FreeWebSearch:
+    """Keyless live search: DuckDuckGo results plus Google News RSS for fresh headlines."""
+
+    id, name = "free", "Live web"
+    _ua = {"User-Agent": "Mozilla/5.0 (compatible; AURA/1.0)"}
+
+    def configured(self) -> bool:
+        return get_settings().app_env != "test"
+
+    def _ddg(self, query: str, n: int) -> list[SearchHit]:
+        r = httpx.post(
+            "https://html.duckduckgo.com/html/", data={"q": query}, headers=self._ua, timeout=8
+        )
+        hits: list[SearchHit] = []
+        blocks = re.findall(
+            r'class="result__a"[^>]*href="([^"]+)"[^>]*>(.*?)</a>.*?'
+            r'class="result__snippet"[^>]*>(.*?)</a>',
+            r.text,
+            re.S,
+        )
+        for href, title, snip in blocks[:n]:
+            if "uddg=" in href:
+                href = parse_qs(urlparse(href).query).get("uddg", [href])[0]
+            if href.startswith("//"):
+                href = "https:" + href
+            hits.append(SearchHit(_strip(title), href, _strip(snip)[:500]))
+        return hits
+
+    def _news(self, query: str, n: int) -> list[SearchHit]:
+        r = httpx.get(
+            "https://news.google.com/rss/search",
+            params={"q": query, "hl": "en", "gl": "US", "ceid": "US:en"},
+            headers=self._ua,
+            timeout=8,
+            follow_redirects=True,
+        )
+        hits: list[SearchHit] = []
+        for item in re.findall(r"<item>(.*?)</item>", r.text, re.S)[:n]:
+
+            def tag(t: str, item: str = item) -> str:
+                m = re.search(rf"<{t}[^>]*>(.*?)</{t}>", item, re.S)
+                return _strip(m.group(1)) if m else ""
+
+            hits.append(SearchHit(tag("title"), tag("link"), tag("title"), tag("pubDate") or None))
+        return hits
+
+    def search(self, query: str, max_results: int = 5) -> list[SearchHit]:
+        hits: list[SearchHit] = []
+        for fn in (self._ddg, self._news):
+            try:
+                hits += fn(query, max_results)
+            except (httpx.HTTPError, ValueError):
+                continue
+        if not hits:
+            raise AppError("search_unreachable", "Live web search is unavailable right now.", 502)
+        return hits[: max_results * 2]
+
+
+def _strip(text: str) -> str:
+    text = re.sub(r"<!\[CDATA\[(.*?)\]\]>", r"\1", text, flags=re.S)
+    return html.unescape(re.sub(r"<[^>]+>", "", html.unescape(text))).strip()
+
+
 def _post(url: str, body: dict[str, object], headers: dict[str, str], name: str) -> dict:  # type: ignore[type-arg]
     try:
         r = httpx.post(url, json=body, headers=headers, timeout=20)
@@ -132,12 +195,12 @@ def _post(url: str, body: dict[str, object], headers: dict[str, str], name: str)
 
 
 SEARCH_PROVIDERS: dict[str, SearchProvider] = {
-    p.id: p for p in (TavilySearch(), ExaSearch(), FixtureSearch())
+    p.id: p for p in (TavilySearch(), ExaSearch(), FreeWebSearch(), FixtureSearch())
 }
 
 
 def default_search() -> SearchProvider:
-    for pid in ("tavily", "exa"):
+    for pid in ("tavily", "exa", "free"):
         if SEARCH_PROVIDERS[pid].configured():
             return SEARCH_PROVIDERS[pid]
     return SEARCH_PROVIDERS["fixture"]
