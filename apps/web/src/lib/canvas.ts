@@ -19,7 +19,8 @@ export function revisedText(reply: string, doc: CanvasDoc): string {
     const m = /```\w*\n([\s\S]*?)```/.exec(reply)
     if (m) return m[1].replace(/\n$/, '')
   }
-  return reply.trim()
+  // Never let the request's own markers leak into the canvas.
+  return reply.replace(/<<<AURA_FILE name="[^"]*">>>\n?|\n?<<<END_FILE>>>/g, '').trim()
 }
 
 export function canvasRequest(instruction: string, doc: CanvasDoc): string {
