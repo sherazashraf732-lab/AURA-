@@ -3,7 +3,7 @@ import { useNavigate, useParams } from 'react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { AnimatePresence, motion } from 'motion/react'
 import * as Dialog from '@radix-ui/react-dialog'
-import { Archive, Download, FileText, Info, Link2, Mic, MicOff, Paperclip, Pencil, Plus, RefreshCw, Send, Share2, Square, Star, Trash2, Volume2, VolumeX, X } from 'lucide-react'
+import { Archive, Download, FileText, Info, Link2, Mic, MicOff, PanelRight, Paperclip, Pencil, Plus, RefreshCw, Send, Share2, Square, Star, Trash2, Volume2, VolumeX, X } from 'lucide-react'
 import Markdown, { CopyButton } from '@/components/chat/Markdown'
 import { Button } from '@/components/ui/button'
 import { Alert, Input, Textarea } from '@/components/ui/form'
@@ -14,6 +14,9 @@ import { streamMessage, type ChatMessage, type Conversation, type ProviderInfo }
 import { cn } from '@/lib/utils'
 import { download, printAsPdf, toMarkdown, toText } from '@/lib/exportChat'
 import { BUILT_IN_PROMPTS, loadSavedPrompts, storeSavedPrompts, titleFrom, type QuickPrompt } from '@/lib/prompts'
+import { CanvasPanel } from '@/components/chat/Canvas'
+import { canvasFrom, canvasRequest, revisedText, type CanvasDoc } from '@/lib/canvas'
+import type { Assistant } from '@/lib/assistants'
 import { canListen, canSpeak, listen, speak, stopSpeaking } from '@/lib/voice'
 import { ATTACH_ACCEPT, composeMessage, splitMessage, uploadAttachment, type Attachment } from '@/lib/attachments'
 
@@ -213,6 +216,8 @@ function ChatView({ conversationId }: { conversationId?: string }) {
   const [renaming, setRenaming] = useState(false)
   const [editFrom, setEditFrom] = useState<string | null>(null)
   const [shareOpen, setShareOpen] = useState(false)
+  const [canvas, setCanvas] = useState<CanvasDoc | null>(null)
+  const [canvasBusy, setCanvasBusy] = useState(false)
   const [saved, setSaved] = useState<QuickPrompt[]>(loadSavedPrompts)
   const textarea = useRef<HTMLTextAreaElement>(null)
   const [files, setFiles] = useState<Attachment[]>([])
@@ -247,6 +252,12 @@ function ChatView({ conversationId }: { conversationId?: string }) {
     queryFn: () => api<Conversation>(`/conversations/${conversationId}`),
     enabled: !!conversationId,
   })
+  const assistant = useQuery({
+    queryKey: ['assistant', conv.data?.assistant_id],
+    queryFn: () => api<Assistant>(`/assistants/${conv.data!.assistant_id}`),
+    enabled: !!conv.data?.assistant_id,
+  })
+  const projects = useQuery({ queryKey: ['projects'], queryFn: () => api<{ id: string; name: string }[]>('/projects'), enabled: !!conversationId })
   const history = useQuery({
     queryKey: ['messages', conversationId],
     queryFn: () => api<ChatMessage[]>(`/conversations/${conversationId}/messages`),
@@ -283,7 +294,7 @@ function ChatView({ conversationId }: { conversationId?: string }) {
     return c.id
   }
 
-  async function send(text: string, truncateFrom?: string) {
+  async function send(text: string, truncateFrom?: string, onReply?: (reply: string) => void) {
     if (!me?.email_verified) return setError('Verify your email to start chatting.')
     if (providerInfo?.requires_consent && !me.provider_consent_at) return setConsentFor(providerInfo)
     setError(null)
@@ -309,11 +320,13 @@ function ChatView({ conversationId }: { conversationId?: string }) {
     const ctrl = new AbortController()
     abort.current = ctrl
     let target = cid
+    let reply = ''
     try {
       await streamMessage(
         cid,
         text,
         (e) => {
+          if (e.event === 'delta') reply += e.data.text
           if (e.event === 'delta') setLive((l) => l.map((m) => (m.key === botKey ? { ...m, content: m.content + e.data.text } : m)))
           else if (e.event === 'meta') setLive((l) => l.map((m) => (m.key === userKey ? { ...m, language: e.data.language } : m)))
           else if (e.event === 'continued') {
@@ -333,6 +346,7 @@ function ChatView({ conversationId }: { conversationId?: string }) {
       void qc.invalidateQueries({ queryKey: ['conversations'] })
       void qc.invalidateQueries({ queryKey: ['messages', target] })
       void qc.invalidateQueries({ queryKey: ['conversation', target] })
+      if (reply && onReply) onReply(reply)
       if (target !== conversationId) nav(`/app/chat/${target}`)
       else {
         await qc.refetchQueries({ queryKey: ['messages', target] })
@@ -412,7 +426,21 @@ function ChatView({ conversationId }: { conversationId?: string }) {
               <Info className="h-3.5 w-3.5" /> Continued from earlier chat
             </Button>
           ) : null}
+          {assistant.data ? (
+            <Badge className="gap-1"><span aria-hidden>{assistant.data.emoji}</span>{assistant.data.name}</Badge>
+          ) : null}
           <div className="ml-auto flex items-center gap-1">
+            {conversationId && projects.data?.length ? (
+              <select
+                aria-label="Project"
+                value={conv.data?.project_id ?? ''}
+                onChange={(e) => patch.mutate({ project_id: e.target.value || null })}
+                className="h-9 max-w-40 rounded-lg border border-border bg-surface px-2 text-sm"
+              >
+                <option value="">No project</option>
+                {projects.data.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+              </select>
+            ) : null}
             {providers.data ? (
               <ModelPicker providers={providers.data} value={`${selected.provider}|${selected.model}`} onChange={(provider, model) => setSelected({ provider, model })} />
             ) : null}
@@ -454,12 +482,16 @@ function ChatView({ conversationId }: { conversationId?: string }) {
             {conv.isError ? <Alert tone="error">This chat could not be loaded.</Alert> : null}
             {messages.length === 0 && !(conversationId && conv.isPending) ? (
               <>
-                <EmptyState title="Start a conversation">
+                <EmptyState title={assistant.data ? `${assistant.data.emoji} ${assistant.data.name}` : 'Start a conversation'}>
+                  {assistant.data?.description ? <p className="mb-2">{assistant.data.description}</p> : null}
                   Write in English, اردو or Roman Urdu. AURA replies in the same language.
                   {selected.provider === 'mock' ? <p className="mt-2">You are using the offline demo model: replies are canned, not real AI.</p> : null}
                 </EmptyState>
                 <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3" aria-label="Quick-start prompts">
-                  {[...saved, ...BUILT_IN_PROMPTS].map((p) => (
+                  {(assistant.data
+                    ? assistant.data.starters.map((t, i) => ({ id: `starter-${i}`, title: t, text: t, custom: false }))
+                    : [...saved, ...BUILT_IN_PROMPTS]
+                  ).map((p) => (
                     <div key={p.id} className="group relative">
                       <button
                         type="button"
@@ -504,6 +536,11 @@ function ChatView({ conversationId }: { conversationId?: string }) {
                   </div>
                   <div className="flex items-center gap-2 text-[11px] text-muted">
                     {m.id && !m.streaming && m.content ? <CopyButton text={m.content} label="Copy message" /> : null}
+                    {m.role === 'assistant' && m.content && !m.streaming ? (
+                      <button type="button" aria-label="Open in canvas" title="Open in canvas" className="rounded px-1.5 py-0.5 hover:bg-surface-2 hover:text-fg" onClick={() => setCanvas(canvasFrom(m.content))}>
+                        <PanelRight className="h-3.5 w-3.5" />
+                      </button>
+                    ) : null}
                     {m.role === 'assistant' && m.content && !m.streaming && canSpeak() ? (
                       <button
                         type="button"
@@ -656,6 +693,21 @@ function ChatView({ conversationId }: { conversationId?: string }) {
           </div>
         </div>
       </section>
+      {canvas ? (
+        <CanvasPanel
+          doc={canvas}
+          busy={canvasBusy}
+          onChange={setCanvas}
+          onClose={() => setCanvas(null)}
+          onAsk={(instruction) => {
+            const doc = canvas
+            setCanvasBusy(true)
+            void send(composeMessage(canvasRequest(instruction, doc), [{ name: 'canvas', kind: 'canvas', text: doc.text, truncated: false }]), undefined, (reply) =>
+              setCanvas((cur) => (cur ? { ...cur, text: revisedText(reply, cur) } : cur)),
+            ).finally(() => setCanvasBusy(false))
+          }}
+        />
+      ) : null}
       {shareOpen && conversationId ? (
         <ShareDialog
           conversationId={conversationId}

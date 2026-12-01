@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { MessageSquarePlus } from 'lucide-react'
+import { FileText, MessageSquarePlus, Trash2, Upload } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Alert, Field, Input, Textarea } from '@/components/ui/form'
 import { Card, EmptyState, Spinner } from '@/components/ui/card'
@@ -58,6 +58,68 @@ export function ProjectsPage() {
         </div>
       </div>
     </div>
+  )
+}
+
+interface ProjectFile {
+  id: string
+  filename: string
+  size_bytes: number
+}
+
+function ProjectFiles({ projectId }: { projectId: string }) {
+  const qc = useQueryClient()
+  const key = ['knowledge', 'project', projectId]
+  const files = useQuery({ queryKey: key, queryFn: () => api<ProjectFile[]>(`/knowledge/sources?project_id=${projectId}`) })
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const upload = async (list: FileList) => {
+    setBusy(true)
+    setError(null)
+    const csrf = decodeURIComponent(document.cookie.split('; ').find((c) => c.startsWith('aura_csrf='))?.split('=')[1] ?? '')
+    for (const f of Array.from(list)) {
+      const body = new FormData()
+      body.append('file', f)
+      body.append('project_id', projectId)
+      const res = await fetch('/api/v1/knowledge/sources', { method: 'POST', body, credentials: 'same-origin', headers: { 'x-csrf-token': csrf } })
+      if (!res.ok) {
+        const data = (await res.json().catch(() => null)) as { error?: { message?: string } } | null
+        setError(`${f.name}: ${data?.error?.message ?? 'upload failed'}`)
+      }
+    }
+    setBusy(false)
+    void qc.invalidateQueries({ queryKey: key })
+  }
+  return (
+    <Card className="space-y-2">
+      <div className="flex items-center justify-between">
+        <h2 className="font-medium">Files</h2>
+        <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-border px-3 py-1.5 text-sm hover:border-primary/60">
+          <Upload className="h-4 w-4" /> {busy ? 'Uploading…' : 'Add files'}
+          <input type="file" multiple accept=".txt,.md,.csv,.pdf,.docx" className="hidden" disabled={busy} onChange={(e) => e.target.files && void upload(e.target.files).then(() => { e.target.value = '' })} />
+        </label>
+      </div>
+      <p className="text-xs text-muted">AURA reads the relevant parts of these files in every chat inside this project.</p>
+      {error ? <Alert tone="error">{error}</Alert> : null}
+      {files.data?.length === 0 ? <p className="text-sm text-muted">No files yet.</p> : null}
+      <ul className="space-y-1">
+        {files.data?.map((f) => (
+          <li key={f.id} className="flex items-center gap-2 rounded-lg px-3 py-1.5 text-sm hover:bg-surface-2">
+            <FileText className="h-4 w-4 text-primary-strong" />
+            <span className="flex-1 truncate">{f.filename}</span>
+            <span className="text-xs text-muted">{Math.max(1, Math.round(f.size_bytes / 1024))} KB</span>
+            <button
+              type="button"
+              aria-label={`Remove ${f.filename}`}
+              className="text-muted hover:text-fg"
+              onClick={() => void api(`/knowledge/sources/${f.id}`, { method: 'DELETE' }).then(() => qc.invalidateQueries({ queryKey: key }))}
+            >
+              <Trash2 className="h-4 w-4" />
+            </button>
+          </li>
+        ))}
+      </ul>
+    </Card>
   )
 }
 
@@ -120,6 +182,7 @@ export function ProjectDetailPage() {
             </Button>
           </div>
         </Card>
+        <ProjectFiles projectId={projectId!} />
         <Card className="space-y-2">
           <h2 className="font-medium">Chats</h2>
           {chats.data?.length === 0 ? <p className="text-sm text-muted">No chats in this project yet.</p> : null}
