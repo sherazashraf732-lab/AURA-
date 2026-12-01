@@ -103,7 +103,7 @@ function VerifyBanner() {
     return (
       <div className="px-4 pt-4 md:px-8">
         <Alert tone="info">
-          Guest mode. Your chats are kept on this browser only.{' '}
+          Guest mode. Your chats are tied to this browser.{' '}
           <NavLink to="/signup" className="font-medium text-primary-strong underline">Create an account</NavLink> to keep them everywhere.
         </Alert>
       </div>

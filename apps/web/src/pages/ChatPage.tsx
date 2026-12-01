@@ -452,7 +452,7 @@ function ChatView({ conversationId }: { conversationId?: string }) {
         <div className="min-h-0 flex-1 overflow-auto px-4 py-6" aria-live="polite">
           <div className="mx-auto flex max-w-3xl flex-col gap-4">
             {conv.isError ? <Alert tone="error">This chat could not be loaded.</Alert> : null}
-            {messages.length === 0 && !conv.isPending ? (
+            {messages.length === 0 && !(conversationId && conv.isPending) ? (
               <>
                 <EmptyState title="Start a conversation">
                   Write in English, اردو or Roman Urdu. AURA replies in the same language.
