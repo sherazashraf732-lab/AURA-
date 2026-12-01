@@ -40,7 +40,7 @@ const store = (list: GenImage[]) => {
   }
 }
 
-export function imageUrl(prompt: string, size: SizeKey, seed: number): string {
+function imageUrl(prompt: string, size: SizeKey, seed: number): string {
   const { w, h } = SIZES[size]
   return `https://image.pollinations.ai/prompt/${encodeURIComponent(prompt)}?width=${w}&height=${h}&seed=${seed}&nologo=true&safe=true`
 }
