@@ -9,6 +9,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import delete, func, or_, select
 
 from app.api.deps import CurrentUser, DbSession, VerifiedUser
+from app.api.v1.assistants import get_assistant
 from app.core.config import get_settings
 from app.core.errors import AppError
 from app.core.security import hash_token, new_token
@@ -61,6 +62,7 @@ class ConversationIn(BaseModel):
     provider: str = "mock"
     model: str = "aura-mock-1"
     project_id: UUID | None = None
+    assistant_id: UUID | None = None
     title: str | None = Field(default=None, max_length=200)
 
 
@@ -70,6 +72,8 @@ class ConversationPatch(BaseModel):
     provider: str | None = None
     model: str | None = None
     language_override: str | None = Field(default=None, pattern=r"^(auto|en|ur|ur-Latn)$")
+    # Move the chat into a project; send null to take it out of its project.
+    project_id: UUID | None = None
 
 
 class ConversationOut(BaseModel):
@@ -78,6 +82,7 @@ class ConversationOut(BaseModel):
     provider: str
     model: str
     project_id: UUID | None
+    assistant_id: UUID | None = None
     archived: bool
     continued_from_id: UUID | None
     continuation_summary_id: UUID | None
@@ -90,6 +95,7 @@ class ConversationOut(BaseModel):
     def of(cls, c: Conversation) -> "ConversationOut":
         return cls(
             shared=c.share_token_hash is not None,
+            assistant_id=c.assistant_id,
             id=c.id,
             title=c.title,
             provider=c.provider,
@@ -125,11 +131,14 @@ def create_conversation(body: ConversationIn, user: VerifiedUser, db: DbSession)
     _validate_model(body.provider, body.model)
     if body.project_id:
         svc.get_project(db, user, body.project_id)
+    if body.assistant_id:
+        get_assistant(db, user, body.assistant_id)
     c = Conversation(
         owner_id=user.id,
         provider=body.provider,
         model=body.model,
         project_id=body.project_id,
+        assistant_id=body.assistant_id,
         title=body.title or "New chat",
     )
     db.add(c)
@@ -186,6 +195,10 @@ def update_conversation(
         c.provider, c.model = provider, model
     if body.language_override is not None:
         c.language_override = None if body.language_override == "auto" else body.language_override
+    if "project_id" in body.model_fields_set:
+        if body.project_id is not None:
+            svc.get_project(db, user, body.project_id)
+        c.project_id = body.project_id
     return ConversationOut.of(c)
 
 

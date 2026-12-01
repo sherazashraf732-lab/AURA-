@@ -27,6 +27,10 @@ class Conversation(IdMixin, TimestampMixin, Base):
     language_override: Mapped[str | None] = mapped_column(String(16), default=None)
     # Read-only public link. Stored hashed; None means the chat is not shared.
     share_token_hash: Mapped[str | None] = mapped_column(String(64), unique=True, default=None)
+    # Custom assistant ("GPT") this chat talks to, if any.
+    assistant_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("assistants.id", ondelete="SET NULL"), default=None
+    )
 
     __table_args__ = (Index("ix_conversations_owner_updated", "owner_id", "updated_at"),)
 
@@ -100,3 +104,16 @@ class UsageEvent(IdMixin, Base):
         Index("ix_usage_user_time", "user_id", "created_at"),
         Index("ix_usage_provider_time", "provider", "created_at"),
     )
+
+
+class Assistant(IdMixin, TimestampMixin, Base):
+    """A user-made assistant: a name, instructions and starter prompts (like a custom GPT)."""
+
+    __tablename__ = "assistants"
+
+    owner_id: Mapped[UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    name: Mapped[str] = mapped_column(String(80))
+    emoji: Mapped[str] = mapped_column(String(8), default="✨")
+    description: Mapped[str] = mapped_column(String(300), default="")
+    instructions: Mapped[str] = mapped_column(Text, default="")
+    starters: Mapped[list[str]] = mapped_column(JSONB, default=list)
