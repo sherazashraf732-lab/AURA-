@@ -3,7 +3,7 @@ import { useNavigate, useParams } from 'react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { AnimatePresence, motion } from 'motion/react'
 import * as Dialog from '@radix-ui/react-dialog'
-import { Archive, Download, FileText, Info, Paperclip, Pencil, Plus, RefreshCw, Send, Square, Trash2, X } from 'lucide-react'
+import { Archive, Download, FileText, Info, Mic, MicOff, Paperclip, Volume2, VolumeX, Pencil, Plus, RefreshCw, Send, Square, Trash2, X } from 'lucide-react'
 import Markdown, { CopyButton } from '@/components/chat/Markdown'
 import { Button } from '@/components/ui/button'
 import { Alert, Input, Textarea } from '@/components/ui/form'
@@ -12,6 +12,7 @@ import { api, ApiError } from '@/lib/api'
 import { useAuth } from '@/lib/auth'
 import { streamMessage, type ChatMessage, type Conversation, type ProviderInfo } from '@/lib/chat'
 import { cn } from '@/lib/utils'
+import { canListen, canSpeak, listen, speak, stopSpeaking } from '@/lib/voice'
 import { ATTACH_ACCEPT, composeMessage, splitMessage, uploadAttachment, type Attachment } from '@/lib/attachments'
 
 const LANG_LABEL: Record<string, string> = { en: 'English', ur: 'اردو', 'ur-Latn': 'Roman Urdu', mixed: 'Mixed', unknown: '' }
@@ -140,6 +141,26 @@ function ChatView({ conversationId }: { conversationId?: string }) {
   const [files, setFiles] = useState<Attachment[]>([])
   const [uploading, setUploading] = useState(0)
   const fileInput = useRef<HTMLInputElement>(null)
+  const stopListening = useRef<(() => void) | null>(null)
+  const [listening, setListening] = useState(false)
+  const [speakingKey, setSpeakingKey] = useState<string | null>(null)
+  const [dictLang, setDictLang] = useState<'en-US' | 'ur-PK'>(me?.language_override === 'ur' ? 'ur-PK' : 'en-US')
+  useEffect(() => () => { stopListening.current?.(); stopSpeaking() }, [])
+
+  function toggleMic() {
+    if (listening) return stopListening.current?.()
+    setError(null)
+    setListening(true)
+    stopListening.current = listen(
+      dictLang,
+      (t) => setDraft((d) => (d ? `${d.trimEnd()} ${t.trim()}` : t.trim())),
+      (err) => {
+        setListening(false)
+        stopListening.current = null
+        if (err) setError(err)
+      },
+    )
+  }
   const abort = useRef<AbortController | null>(null)
   const bottom = useRef<HTMLDivElement>(null)
 
@@ -392,6 +413,20 @@ function ChatView({ conversationId }: { conversationId?: string }) {
                   </div>
                   <div className="flex items-center gap-2 text-[11px] text-muted">
                     {m.id && !m.streaming && m.content ? <CopyButton text={m.content} label="Copy message" /> : null}
+                    {m.role === 'assistant' && m.content && !m.streaming && canSpeak() ? (
+                      <button
+                        type="button"
+                        aria-label={speakingKey === m.key ? 'Stop reading' : 'Read aloud'}
+                        title={speakingKey === m.key ? 'Stop' : 'Read aloud'}
+                        className="rounded px-1.5 py-0.5 hover:bg-surface-2 hover:text-fg"
+                        onClick={() => {
+                          if (speakingKey === m.key) { stopSpeaking(); setSpeakingKey(null) }
+                          else { setSpeakingKey(m.key); speak(m.content, () => setSpeakingKey((k) => (k === m.key ? null : k))) }
+                        }}
+                      >
+                        {speakingKey === m.key ? <VolumeX className="h-3.5 w-3.5" /> : <Volume2 className="h-3.5 w-3.5" />}
+                      </button>
+                    ) : null}
                     {m.id && m.role === 'user' && !streaming ? (
                       <button type="button" aria-label="Edit message" title="Edit" className="rounded px-1.5 py-0.5 hover:bg-surface-2 hover:text-fg" onClick={() => { const p = splitMessage(m.content); setEditFrom(m.id!); setDraft(p.text); setFiles(p.files.map((f) => ({ ...f, kind: 'file', truncated: false }))) }}>
                         <Pencil className="h-3.5 w-3.5" />
@@ -458,6 +493,31 @@ function ChatView({ conversationId }: { conversationId?: string }) {
               <Button type="button" variant="ghost" size="icon" aria-label="Attach file" title="Attach PDF, Word, text or image" onClick={() => fileInput.current?.click()}>
                 <Paperclip className="h-4 w-4" />
               </Button>
+              {canListen() ? (
+                <div className="flex flex-col items-center">
+                  <Button
+                    type="button"
+                    variant={listening ? 'secondary' : 'ghost'}
+                    size="icon"
+                    aria-label={listening ? 'Stop voice input' : 'Speak your message'}
+                    aria-pressed={listening}
+                    title={listening ? 'Stop' : 'Speak'}
+                    onClick={toggleMic}
+                    className={cn(listening && 'animate-pulse text-primary-strong')}
+                  >
+                    {listening ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
+                  </Button>
+                  <button
+                    type="button"
+                    className="text-[10px] text-muted hover:text-fg"
+                    aria-label="Voice input language"
+                    disabled={listening}
+                    onClick={() => setDictLang((l) => (l === 'en-US' ? 'ur-PK' : 'en-US'))}
+                  >
+                    {dictLang === 'en-US' ? 'EN' : 'اردو'}
+                  </button>
+                </div>
+              ) : null}
               <Textarea
                 aria-label="Message"
                 placeholder="Message AURA… (Enter to send, Shift+Enter for a new line)"
