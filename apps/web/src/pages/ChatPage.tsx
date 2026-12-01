@@ -3,7 +3,7 @@ import { useNavigate, useParams } from 'react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { AnimatePresence, motion } from 'motion/react'
 import * as Dialog from '@radix-ui/react-dialog'
-import { Archive, Download, FileText, Info, Link2, Mic, MicOff, Paperclip, Pencil, Plus, RefreshCw, Send, Share2, Square, Trash2, Volume2, VolumeX, X } from 'lucide-react'
+import { Archive, Download, FileText, Info, Link2, Mic, MicOff, Paperclip, Pencil, Plus, RefreshCw, Send, Share2, Square, Star, Trash2, Volume2, VolumeX, X } from 'lucide-react'
 import Markdown, { CopyButton } from '@/components/chat/Markdown'
 import { Button } from '@/components/ui/button'
 import { Alert, Input, Textarea } from '@/components/ui/form'
@@ -13,6 +13,7 @@ import { useAuth } from '@/lib/auth'
 import { streamMessage, type ChatMessage, type Conversation, type ProviderInfo } from '@/lib/chat'
 import { cn } from '@/lib/utils'
 import { download, printAsPdf, toMarkdown, toText } from '@/lib/exportChat'
+import { BUILT_IN_PROMPTS, loadSavedPrompts, storeSavedPrompts, titleFrom, type QuickPrompt } from '@/lib/prompts'
 import { canListen, canSpeak, listen, speak, stopSpeaking } from '@/lib/voice'
 import { ATTACH_ACCEPT, composeMessage, splitMessage, uploadAttachment, type Attachment } from '@/lib/attachments'
 
@@ -212,6 +213,8 @@ function ChatView({ conversationId }: { conversationId?: string }) {
   const [renaming, setRenaming] = useState(false)
   const [editFrom, setEditFrom] = useState<string | null>(null)
   const [shareOpen, setShareOpen] = useState(false)
+  const [saved, setSaved] = useState<QuickPrompt[]>(loadSavedPrompts)
+  const textarea = useRef<HTMLTextAreaElement>(null)
   const [files, setFiles] = useState<Attachment[]>([])
   const [uploading, setUploading] = useState(0)
   const fileInput = useRef<HTMLInputElement>(null)
@@ -450,10 +453,36 @@ function ChatView({ conversationId }: { conversationId?: string }) {
           <div className="mx-auto flex max-w-3xl flex-col gap-4">
             {conv.isError ? <Alert tone="error">This chat could not be loaded.</Alert> : null}
             {messages.length === 0 && !conv.isPending ? (
-              <EmptyState title="Start a conversation">
-                Write in English, اردو or Roman Urdu. AURA replies in the same language.
-                {selected.provider === 'mock' ? <p className="mt-2">You are using the offline demo model: replies are canned, not real AI.</p> : null}
-              </EmptyState>
+              <>
+                <EmptyState title="Start a conversation">
+                  Write in English, اردو or Roman Urdu. AURA replies in the same language.
+                  {selected.provider === 'mock' ? <p className="mt-2">You are using the offline demo model: replies are canned, not real AI.</p> : null}
+                </EmptyState>
+                <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3" aria-label="Quick-start prompts">
+                  {[...saved, ...BUILT_IN_PROMPTS].map((p) => (
+                    <div key={p.id} className="group relative">
+                      <button
+                        type="button"
+                        onClick={() => { setDraft(p.text); textarea.current?.focus() }}
+                        className="h-full w-full rounded-xl border border-border bg-surface px-4 py-3 text-left text-sm transition hover:border-primary/60"
+                      >
+                        <span className="flex items-center gap-1.5 font-medium">{p.custom ? <Star className="h-3.5 w-3.5 fill-current text-primary-strong" /> : null}{p.title}</span>
+                        <span className="mt-1 line-clamp-2 block text-xs text-muted">{p.text}</span>
+                      </button>
+                      {p.custom ? (
+                        <button
+                          type="button"
+                          aria-label={`Remove saved prompt ${p.title}`}
+                          className="absolute right-2 top-2 rounded p-1 text-muted opacity-0 hover:text-fg group-hover:opacity-100 focus:opacity-100"
+                          onClick={() => { const next = saved.filter((x) => x.id !== p.id); setSaved(next); storeSavedPrompts(next) }}
+                        >
+                          <X className="h-3.5 w-3.5" />
+                        </button>
+                      ) : null}
+                    </div>
+                  ))}
+                </div>
+              </>
             ) : null}
             <AnimatePresence initial={false}>
               {messages.map((m) => (
@@ -581,6 +610,7 @@ function ChatView({ conversationId }: { conversationId?: string }) {
                 </div>
               ) : null}
               <Textarea
+                ref={textarea}
                 aria-label="Message"
                 placeholder="Message AURA… (Enter to send, Shift+Enter for a new line)"
                 rows={2}
@@ -590,6 +620,23 @@ function ChatView({ conversationId }: { conversationId?: string }) {
                 onKeyDown={onKey}
                 className="max-h-48 min-h-12 resize-y"
               />
+              {draft.trim() && !streaming ? (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  aria-label="Save as quick prompt"
+                  title="Save as quick prompt"
+                  onClick={() => {
+                    if (saved.some((p) => p.text === draft.trim())) return
+                    const next = [{ id: crypto.randomUUID(), title: titleFrom(draft), text: draft.trim(), custom: true }, ...saved]
+                    setSaved(next)
+                    storeSavedPrompts(next)
+                  }}
+                >
+                  <Star className={cn('h-4 w-4', saved.some((p) => p.text === draft.trim()) && 'fill-current text-primary-strong')} />
+                </Button>
+              ) : null}
               {streaming ? (
                 <Button type="button" variant="secondary" size="icon" aria-label="Stop generating" onClick={() => abort.current?.abort()}>
                   <Square className="h-4 w-4" />
