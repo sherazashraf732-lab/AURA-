@@ -47,6 +47,7 @@ class MeOut(BaseModel):
     display_name: str
     role: str
     email_verified: bool
+    is_guest: bool
     language_override: str | None
     memory_enabled: bool
     auto_continuation: bool
@@ -60,6 +61,7 @@ class MeOut(BaseModel):
             display_name=u.display_name,
             role=u.role,
             email_verified=u.is_verified,
+            is_guest=u.is_guest,
             language_override=u.language_override,
             memory_enabled=u.memory_enabled,
             auto_continuation=u.auto_continuation,
@@ -118,6 +120,11 @@ def login(body: LoginIn, request: Request, response: Response, db: DbSession) ->
     enforce(request, "login-ip", limit=20, window_s=900)
     enforce(request, "login-email", limit=8, window_s=900, key=body.email.lower())
     user, token = svc.login(db, body.email, body.password, request.headers.get("user-agent"))
+    _set_session(response, token)
+    return MeOut.of(user)
+
+
+def _set_session(response: Response, token: str) -> None:
     s = get_settings()
     response.set_cookie(
         SESSION_COOKIE,
@@ -129,6 +136,33 @@ def login(body: LoginIn, request: Request, response: Response, db: DbSession) ->
         path="/",
     )
     _set_csrf(response)  # rotate CSRF token on privilege change
+
+
+@router.post("/guest")
+def guest(request: Request, response: Response, db: DbSession, user: OptionalUser) -> MeOut:
+    """Start using AURA without signing up."""
+    if user is not None:
+        return MeOut.of(user)
+    enforce(request, "guest", limit=10, window_s=3600)
+    user, token = svc.create_guest(db, request.headers.get("user-agent"))
+    _set_session(response, token)
+    return MeOut.of(user)
+
+
+class ClaimIn(BaseModel):
+    email: EmailStr
+    password: str = Field(min_length=1, max_length=256)
+    display_name: str = Field(default="", max_length=80)
+    accept_terms: bool = False
+
+
+@router.post("/claim")
+def claim(body: ClaimIn, request: Request, user: CurrentUser, db: DbSession) -> MeOut:
+    """Guest -> real account. Chats are kept; the new email must be verified."""
+    enforce(request, "claim", limit=5, window_s=3600)
+    if not body.accept_terms:
+        raise AppError("terms_required", "Please accept the Terms and Privacy Policy.", 422)
+    svc.claim_guest(db, user, body.email, body.password, body.display_name)
     return MeOut.of(user)
 
 

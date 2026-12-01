@@ -98,6 +98,15 @@ function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenChange: (
 function VerifyBanner() {
   const { me } = useAuth()
   const [sent, setSent] = useState(false)
+  if (me?.is_guest)
+    return (
+      <div className="px-4 pt-4 md:px-8">
+        <Alert tone="info">
+          Guest mode. Your chats are kept on this browser only.{' '}
+          <NavLink to="/signup" className="font-medium text-primary-strong underline">Create an account</NavLink> to keep them everywhere.
+        </Alert>
+      </div>
+    )
   if (!me || me.email_verified) return null
   return (
     <div className="px-4 pt-4 md:px-8">
@@ -120,7 +129,8 @@ function VerifyBanner() {
 }
 
 export function AppShell() {
-  const { me, loading, logout } = useAuth()
+  const { me, loading, logout, startGuest } = useAuth()
+  const [guestFailed, setGuestFailed] = useState(false)
   const { theme, setTheme } = usePreferences()
   const [palette, setPalette] = useState(false)
   const [mobileNav, setMobileNav] = useState(false)
@@ -138,7 +148,11 @@ export function AppShell() {
     return () => window.removeEventListener('keydown', onKey)
   }, [])
 
-  if (loading)
+  useEffect(() => {
+    if (!loading && !me && !guestFailed) startGuest().catch(() => setGuestFailed(true))
+  }, [loading, me, guestFailed, startGuest])
+
+  if (loading || (!me && !guestFailed))
     return (
       <div className="flex h-full items-center justify-center">
         <Spinner label="Loading workspace" />

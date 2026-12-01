@@ -7,6 +7,9 @@ from sqlalchemy.orm import Mapped, mapped_column
 from app.database.session import Base, IdMixin, TimestampMixin, utcnow
 
 
+GUEST_EMAIL_DOMAIN = "@guest.aura.invalid"
+
+
 class User(IdMixin, TimestampMixin, Base):
     __tablename__ = "users"
 
@@ -25,6 +28,10 @@ class User(IdMixin, TimestampMixin, Base):
     @property
     def is_verified(self) -> bool:
         return self.email_verified_at is not None
+
+    @property
+    def is_guest(self) -> bool:
+        return self.email.endswith(GUEST_EMAIL_DOMAIN)
 
     @property
     def is_admin(self) -> bool:

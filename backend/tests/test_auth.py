@@ -175,3 +175,43 @@ def test_profile_update(db: Session) -> None:
         and me["memory_enabled"] is False
     )
     assert api.patch("/auth/me", {"language_override": "fr"}).status_code == 422
+
+
+def test_guest_mode_then_claim_keeps_account(api: Api, db: Session) -> None:
+    r = api.post("/auth/guest")
+    assert r.status_code == 200
+    me = r.json()
+    assert me["is_guest"] is True and me["email_verified"] is True
+    # Calling again while signed in returns the same guest, not a new one.
+    assert api.post("/auth/guest").json()["id"] == me["id"]
+
+    conv = api.post("/conversations", {}).json()
+    assert "id" in conv
+
+    r = api.post(
+        "/auth/claim",
+        {"email": "g@example.com", "password": "correct-horse-1", "accept_terms": True},
+    )
+    assert r.status_code == 200
+    claimed = r.json()
+    assert claimed["id"] == me["id"] and claimed["is_guest"] is False
+    assert claimed["email"] == "g@example.com" and claimed["email_verified"] is False
+    assert api.post("/auth/verify-email", {"token": last_link(db, "g@example.com")}).status_code == 200
+    ids = [c["id"] for c in api.get("/conversations").json()]
+    assert conv["id"] in ids
+    # A claimed account cannot be claimed again.
+    r = api.post(
+        "/auth/claim",
+        {"email": "h@example.com", "password": "correct-horse-1", "accept_terms": True},
+    )
+    assert r.status_code == 409
+
+
+def test_claim_rejects_taken_email(api: Api, db: Session) -> None:
+    make_user(db, "taken@example.com")
+    api.post("/auth/guest")
+    r = api.post(
+        "/auth/claim",
+        {"email": "taken@example.com", "password": "correct-horse-1", "accept_terms": True},
+    )
+    assert r.status_code == 409
