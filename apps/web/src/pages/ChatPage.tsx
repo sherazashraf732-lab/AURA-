@@ -3,7 +3,7 @@ import { useNavigate, useParams } from 'react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { AnimatePresence, motion } from 'motion/react'
 import * as Dialog from '@radix-ui/react-dialog'
-import { Archive, Download, FileText, Info, Mic, MicOff, Paperclip, Volume2, VolumeX, Pencil, Plus, RefreshCw, Send, Square, Trash2, X } from 'lucide-react'
+import { Archive, Download, FileText, Info, Link2, Mic, MicOff, Paperclip, Pencil, Plus, RefreshCw, Send, Share2, Square, Trash2, Volume2, VolumeX, X } from 'lucide-react'
 import Markdown, { CopyButton } from '@/components/chat/Markdown'
 import { Button } from '@/components/ui/button'
 import { Alert, Input, Textarea } from '@/components/ui/form'
@@ -12,6 +12,7 @@ import { api, ApiError } from '@/lib/api'
 import { useAuth } from '@/lib/auth'
 import { streamMessage, type ChatMessage, type Conversation, type ProviderInfo } from '@/lib/chat'
 import { cn } from '@/lib/utils'
+import { download, printAsPdf, toMarkdown, toText } from '@/lib/exportChat'
 import { canListen, canSpeak, listen, speak, stopSpeaking } from '@/lib/voice'
 import { ATTACH_ACCEPT, composeMessage, splitMessage, uploadAttachment, type Attachment } from '@/lib/attachments'
 
@@ -102,6 +103,78 @@ interface LiveMessage extends Partial<ChatMessage> {
   streaming?: boolean
 }
 
+function ShareDialog({ conversationId, title, shared, messages, onClose, onChanged }: {
+  conversationId: string
+  title: string
+  shared: boolean
+  messages: ChatMessage[]
+  onClose: () => void
+  onChanged: () => void
+}) {
+  const [link, setLink] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const slug = title.replace(/[^\p{L}\p{N}]+/gu, '-').slice(0, 60) || 'aura-chat'
+  const createLink = async () => {
+    setBusy(true)
+    try {
+      const r = await api<{ token: string }>(`/conversations/${conversationId}/share`, { method: 'POST' })
+      setLink(`${window.location.origin}/share/${r.token}`)
+      onChanged()
+    } finally {
+      setBusy(false)
+    }
+  }
+  const stop = async () => {
+    await api(`/conversations/${conversationId}/share`, { method: 'DELETE' })
+    setLink(null)
+    onChanged()
+  }
+  return (
+    <Dialog.Root open onOpenChange={(o) => !o && onClose()}>
+      <Dialog.Portal>
+        <Dialog.Overlay className="fixed inset-0 z-40 bg-black/60" />
+        <Dialog.Content className="fixed left-1/2 top-1/2 z-50 w-[min(480px,92vw)] -translate-x-1/2 -translate-y-1/2 space-y-5 rounded-xl border border-border bg-bg-elevated p-6">
+          <Dialog.Title className="text-lg font-semibold">Share or download</Dialog.Title>
+          <Dialog.Description className="sr-only">Create a read-only link or download this chat.</Dialog.Description>
+          <div className="space-y-2">
+            <h3 className="text-sm font-medium">Read-only link</h3>
+            <p className="text-xs text-muted">Anyone with the link can read this chat. Attached file contents are not shown.</p>
+            {link ? (
+              <div className="flex items-center gap-2">
+                <Input readOnly value={link} aria-label="Share link" onFocus={(e) => e.currentTarget.select()} />
+                <CopyButton text={link} label="Copy link" />
+              </div>
+            ) : null}
+            <div className="flex flex-wrap gap-2">
+              <Button size="sm" onClick={() => void createLink()} disabled={busy}>
+                <Link2 className="h-4 w-4" /> {shared || link ? 'Make a new link' : 'Create link'}
+              </Button>
+              {shared || link ? <Button size="sm" variant="secondary" onClick={() => void stop()}>Stop sharing</Button> : null}
+            </div>
+            {shared && !link ? <p className="text-xs text-muted">This chat is shared. Making a new link turns off the old one.</p> : null}
+          </div>
+          <div className="space-y-2">
+            <h3 className="text-sm font-medium">Download</h3>
+            <div className="flex flex-wrap gap-2">
+              <Button size="sm" variant="secondary" onClick={() => printAsPdf(title, messages)}><Download className="h-4 w-4" /> PDF</Button>
+              <Button size="sm" variant="secondary" onClick={() => download(`${slug}.md`, toMarkdown(title, messages), 'text/markdown')}><Download className="h-4 w-4" /> Markdown</Button>
+              <Button size="sm" variant="secondary" onClick={() => download(`${slug}.txt`, toText(title, messages), 'text/plain')}><Download className="h-4 w-4" /> Text</Button>
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() => void api<unknown>(`/conversations/${conversationId}/export`).then((d) => download(`${slug}.json`, JSON.stringify(d, null, 2), 'application/json'))}
+              >
+                JSON
+              </Button>
+            </div>
+          </div>
+          <div className="flex justify-end"><Button variant="ghost" onClick={onClose}>Close</Button></div>
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
+  )
+}
+
 function UserContent({ content }: { content: string }) {
   const { text, files } = splitMessage(content)
   return (
@@ -138,6 +211,7 @@ function ChatView({ conversationId }: { conversationId?: string }) {
   const [picked, setSelected] = useState<{ provider: string; model: string } | null>(null)
   const [renaming, setRenaming] = useState(false)
   const [editFrom, setEditFrom] = useState<string | null>(null)
+  const [shareOpen, setShareOpen] = useState(false)
   const [files, setFiles] = useState<Attachment[]>([])
   const [uploading, setUploading] = useState(0)
   const fileInput = useRef<HTMLInputElement>(null)
@@ -342,20 +416,8 @@ function ChatView({ conversationId }: { conversationId?: string }) {
             {conversationId ? (
               <>
                 <Button variant="ghost" size="icon" aria-label="Rename chat" onClick={() => setRenaming(true)}><Pencil className="h-4 w-4" /></Button>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  aria-label="Export chat"
-                  onClick={() =>
-                    void api<unknown>(`/conversations/${conversationId}/export`).then((data) => {
-                      const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }))
-                      const a = Object.assign(document.createElement('a'), { href: url, download: `aura-chat-${conversationId}.json` })
-                      a.click()
-                      URL.revokeObjectURL(url)
-                    })
-                  }
-                >
-                  <Download className="h-4 w-4" />
+                <Button variant="ghost" size="icon" aria-label="Share or download chat" title="Share or download" onClick={() => setShareOpen(true)}>
+                  <Share2 className="h-4 w-4" />
                 </Button>
                 <Button
                   variant="ghost"
@@ -547,6 +609,16 @@ function ChatView({ conversationId }: { conversationId?: string }) {
           </div>
         </div>
       </section>
+      {shareOpen && conversationId ? (
+        <ShareDialog
+          conversationId={conversationId}
+          title={conv.data?.title ?? 'AURA chat'}
+          shared={!!conv.data?.shared}
+          messages={history.data ?? []}
+          onClose={() => setShareOpen(false)}
+          onChanged={() => void qc.invalidateQueries({ queryKey: ['conversation', conversationId] })}
+        />
+      ) : null}
       {consentFor ? (
         <ConsentDialog
           provider={consentFor}

@@ -1,4 +1,5 @@
 import json
+import re
 from datetime import datetime
 from uuid import UUID
 
@@ -10,6 +11,7 @@ from sqlalchemy import delete, func, or_, select
 from app.api.deps import CurrentUser, DbSession, VerifiedUser
 from app.core.config import get_settings
 from app.core.errors import AppError
+from app.core.security import hash_token, new_token
 from app.database.session import utcnow
 from app.models.chat import Conversation, ConversationSummary, Message, UserMemory
 from app.modules.providers import PROVIDERS, get_provider, model_info
@@ -80,12 +82,14 @@ class ConversationOut(BaseModel):
     continued_from_id: UUID | None
     continuation_summary_id: UUID | None
     language_override: str | None
+    shared: bool = False
     created_at: datetime
     updated_at: datetime
 
     @classmethod
     def of(cls, c: Conversation) -> "ConversationOut":
         return cls(
+            shared=c.share_token_hash is not None,
             id=c.id,
             title=c.title,
             provider=c.provider,
@@ -212,6 +216,46 @@ def truncate_messages(
     db.execute(
         delete(Message).where(Message.conversation_id == c.id, Message.created_at >= m.created_at)
     )
+
+
+# ---------------- read-only share links ----------------
+
+_FILE_BLOCK = re.compile(r'\n\n<<<AURA_FILE name="([^"]*)">>>\n[\s\S]*?\n<<<END_FILE>>>')
+
+
+@router.post("/conversations/{conversation_id}/share")
+def share_conversation(conversation_id: UUID, user: CurrentUser, db: DbSession) -> dict[str, str]:
+    """Create a new read-only link. Any earlier link for this chat stops working."""
+    c = svc.get_conversation(db, user, conversation_id)
+    token = new_token()
+    c.share_token_hash = hash_token(token)
+    return {"token": token}
+
+
+@router.delete("/conversations/{conversation_id}/share", status_code=204)
+def unshare_conversation(conversation_id: UUID, user: CurrentUser, db: DbSession) -> None:
+    svc.get_conversation(db, user, conversation_id).share_token_hash = None
+
+
+@router.get("/shared/{token}")
+def shared_conversation(token: str, db: DbSession) -> dict[str, object]:
+    """Public view of a shared chat. Attached file contents are never exposed, only names."""
+    c = db.scalar(select(Conversation).where(Conversation.share_token_hash == hash_token(token)))
+    if c is None:
+        raise AppError("not_found", "This link is invalid or no longer shared.", 404)
+    rows = db.scalars(
+        select(Message)
+        .where(Message.conversation_id == c.id, Message.status == "complete")
+        .order_by(Message.created_at)
+    )
+    return {
+        "title": c.title,
+        "created_at": c.created_at,
+        "messages": [
+            {"role": m.role, "content": _FILE_BLOCK.sub(r"\n\n[Attached: \1]", m.content)}
+            for m in rows
+        ],
+    }
 
 
 class SendIn(BaseModel):
