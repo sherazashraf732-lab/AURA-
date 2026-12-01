@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState } from 'react'
 import { Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router'
 import { AnimatePresence, motion } from 'motion/react'
 import * as Dialog from '@radix-ui/react-dialog'
-import { LogOut, Menu, Moon, Search, Sun, X } from 'lucide-react'
+import { Download, LogIn, LogOut, Menu, Moon, Search, Sun, X } from 'lucide-react'
+import { useInstallPrompt } from '@/lib/install'
 import { AuraMark } from '@/components/brand/AuraMark'
 import { Button } from '@/components/ui/button'
 import { Alert } from '@/components/ui/form'
@@ -131,6 +132,7 @@ function VerifyBanner() {
 export function AppShell() {
   const { me, loading, logout, startGuest } = useAuth()
   const [guestFailed, setGuestFailed] = useState(false)
+  const { canInstall, install } = useInstallPrompt()
   const { theme, setTheme } = usePreferences()
   const [palette, setPalette] = useState(false)
   const [mobileNav, setMobileNav] = useState(false)
@@ -197,6 +199,11 @@ export function AppShell() {
             <kbd className="ml-auto rounded border border-border px-1.5 text-[10px]">Ctrl K</kbd>
           </button>
           <div className="ml-auto flex items-center gap-1">
+            {canInstall ? (
+              <Button variant="ghost" size="sm" onClick={() => void install()} aria-label="Install AURA as an app">
+                <Download className="h-4 w-4" /> <span className="hidden sm:inline">Install app</span>
+              </Button>
+            ) : null}
             <Button
               variant="ghost"
               size="icon"
@@ -206,6 +213,11 @@ export function AppShell() {
               {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
             </Button>
             <span className="hidden px-2 text-sm text-muted sm:inline">{me.display_name}</span>
+            {me.is_guest ? (
+              <Button variant="ghost" size="sm" onClick={() => nav('/login')}>
+                <LogIn className="h-4 w-4" /> Sign in
+              </Button>
+            ) : (
             <Button
               variant="ghost"
               size="icon"
@@ -214,6 +226,7 @@ export function AppShell() {
             >
               <LogOut className="h-4 w-4" />
             </Button>
+            )}
           </div>
         </header>
         <VerifyBanner />
