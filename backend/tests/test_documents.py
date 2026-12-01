@@ -71,3 +71,10 @@ def test_spreadsheet_formula_injection_neutralised() -> None:
 def test_parse_draft_falls_back_to_text() -> None:
     d = parse_draft("not json at all", "My title")
     assert d.title == "My title" and d.sections[0].paragraphs == ["not json at all"]
+
+
+def test_parse_draft_rebuilds_markdown_headings() -> None:
+    d = parse_draft("# Bakery Plan\n## Summary\nA small bakery.\n- Bread\n## Budget\nTBD", "x")
+    assert d.title == "Bakery Plan"
+    assert [s.heading for s in d.sections] == ["Summary", "Budget"]
+    assert d.sections[0].bullets == ["Bread"]
