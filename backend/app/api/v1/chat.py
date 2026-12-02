@@ -1,4 +1,5 @@
 import json
+import re
 from datetime import datetime
 from typing import Literal
 from uuid import UUID
@@ -9,9 +10,11 @@ from pydantic import BaseModel, Field
 from sqlalchemy import delete, func, or_, select
 
 from app.api.deps import CurrentUser, DbSession, VerifiedUser
+from app.api.v1.assistants import get_assistant
 from app.core.config import get_settings
 from app.core.errors import AppError
 from app.core.ratelimit import enforce
+from app.core.security import hash_token, new_token
 from app.database.session import utcnow
 from app.models.chat import Conversation, ConversationSummary, Message, UserMemory
 from app.modules.providers import PROVIDERS, get_provider, model_info
@@ -61,6 +64,7 @@ class ConversationIn(BaseModel):
     provider: str = Field(default_factory=lambda: get_settings().default_provider)
     model: str = Field(default_factory=lambda: get_settings().default_model)
     project_id: UUID | None = None
+    assistant_id: UUID | None = None
     title: str | None = Field(default=None, max_length=200)
 
 
@@ -70,6 +74,8 @@ class ConversationPatch(BaseModel):
     provider: str | None = None
     model: str | None = None
     language_override: str | None = Field(default=None, pattern=r"^(auto|en|ur|ur-Latn)$")
+    # Move the chat into a project; send null to take it out of its project.
+    project_id: UUID | None = None
 
 
 class ConversationOut(BaseModel):
@@ -78,16 +84,20 @@ class ConversationOut(BaseModel):
     provider: str
     model: str
     project_id: UUID | None
+    assistant_id: UUID | None = None
     archived: bool
     continued_from_id: UUID | None
     continuation_summary_id: UUID | None
     language_override: str | None
+    shared: bool = False
     created_at: datetime
     updated_at: datetime
 
     @classmethod
     def of(cls, c: Conversation) -> "ConversationOut":
         return cls(
+            shared=c.share_token_hash is not None,
+            assistant_id=c.assistant_id,
             id=c.id,
             title=c.title,
             provider=c.provider,
@@ -123,11 +133,14 @@ def create_conversation(body: ConversationIn, user: VerifiedUser, db: DbSession)
     _validate_model(body.provider, body.model)
     if body.project_id:
         svc.get_project(db, user, body.project_id)
+    if body.assistant_id:
+        get_assistant(db, user, body.assistant_id)
     c = Conversation(
         owner_id=user.id,
         provider=body.provider,
         model=body.model,
         project_id=body.project_id,
+        assistant_id=body.assistant_id,
         title=body.title or "New chat",
     )
     db.add(c)
@@ -184,6 +197,10 @@ def update_conversation(
         c.provider, c.model = provider, model
     if body.language_override is not None:
         c.language_override = None if body.language_override == "auto" else body.language_override
+    if "project_id" in body.model_fields_set:
+        if body.project_id is not None:
+            svc.get_project(db, user, body.project_id)
+        c.project_id = body.project_id
     return ConversationOut.of(c)
 
 
@@ -202,8 +219,63 @@ def list_messages(conversation_id: UUID, user: CurrentUser, db: DbSession) -> li
     return [MessageOut.model_validate(m, from_attributes=True) for m in rows]
 
 
+@router.delete("/conversations/{conversation_id}/messages/{message_id}/onward", status_code=204)
+def truncate_messages(
+    conversation_id: UUID, message_id: UUID, user: CurrentUser, db: DbSession
+) -> None:
+    """Delete a message and everything after it (used by Edit and Regenerate)."""
+    c = svc.get_conversation(db, user, conversation_id)
+    m = db.get(Message, message_id)
+    if m is None or m.conversation_id != c.id:
+        raise AppError("not_found", "Message not found.", 404)
+    db.execute(
+        delete(Message).where(Message.conversation_id == c.id, Message.created_at >= m.created_at)
+    )
+
+
+# ---------------- read-only share links ----------------
+
+_FILE_BLOCK = re.compile(r'\n\n<<<AURA_FILE name="([^"]*)">>>\n[\s\S]*?\n<<<END_FILE>>>')
+
+
+@router.post("/conversations/{conversation_id}/share")
+def share_conversation(conversation_id: UUID, user: CurrentUser, db: DbSession) -> dict[str, str]:
+    """Create a new read-only link. Any earlier link for this chat stops working."""
+    c = svc.get_conversation(db, user, conversation_id)
+    token = new_token()
+    c.share_token_hash = hash_token(token)
+    return {"token": token}
+
+
+@router.delete("/conversations/{conversation_id}/share", status_code=204)
+def unshare_conversation(conversation_id: UUID, user: CurrentUser, db: DbSession) -> None:
+    svc.get_conversation(db, user, conversation_id).share_token_hash = None
+
+
+@router.get("/shared/{token}")
+def shared_conversation(token: str, db: DbSession) -> dict[str, object]:
+    """Public view of a shared chat. Attached file contents are never exposed, only names."""
+    c = db.scalar(select(Conversation).where(Conversation.share_token_hash == hash_token(token)))
+    if c is None:
+        raise AppError("not_found", "This link is invalid or no longer shared.", 404)
+    rows = db.scalars(
+        select(Message)
+        .where(Message.conversation_id == c.id, Message.status == "complete")
+        .order_by(Message.created_at)
+    )
+    return {
+        "title": c.title,
+        "created_at": c.created_at,
+        "messages": [
+            {"role": m.role, "content": _FILE_BLOCK.sub(r"\n\n[Attached: \1]", m.content)}
+            for m in rows
+        ],
+    }
+
+
 class SendIn(BaseModel):
-    content: str = Field(min_length=1, max_length=20000)
+    # Typed text is capped at 20k in the UI; attached file text can add up to ~30k more.
+    content: str = Field(min_length=1, max_length=52000)
 
 
 @router.post("/conversations/{conversation_id}/messages")

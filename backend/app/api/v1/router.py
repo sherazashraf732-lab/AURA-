@@ -5,6 +5,7 @@ from app.api.deps import DbSession, check_csrf
 from app.api.v1 import (
     admin,
     agents,
+    assistants,
     auth,
     chat,
     coding,
@@ -36,6 +37,7 @@ def ready(db: DbSession) -> dict[str, str]:
 api_router.include_router(auth.router)
 api_router.include_router(chat.router)
 api_router.include_router(projects.router)
+api_router.include_router(assistants.router)
 api_router.include_router(agents.router)
 api_router.include_router(knowledge.router)
 api_router.include_router(documents.router)
