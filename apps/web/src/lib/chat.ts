@@ -10,6 +10,8 @@ export interface Conversation {
   continued_from_id: string | null
   continuation_summary_id: string | null
   language_override: string | null
+  shared?: boolean
+  assistant_id?: string | null
   created_at: string
   updated_at: string
 }

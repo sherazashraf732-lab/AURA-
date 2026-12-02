@@ -42,6 +42,7 @@ export interface Run {
   finished_at: string | null
   result: {
     report?: string
+    deep?: boolean
     cited?: number[]
     sources?: Source[]
     verdict?: string
@@ -72,12 +73,13 @@ export function NewRunPage({ kind }: { kind: Run['kind'] }) {
   const nav = useNavigate()
   const [text, setText] = useState('')
   const [model, setModel] = useState('auto|auto')
+  const [deep, setDeep] = useState(false)
   const providers = useQuery({ queryKey: ['models'], queryFn: () => api<ProviderInfo[]>('/models') })
   const runs = useQuery({ queryKey: ['runs', kind], queryFn: () => api<Run[]>(`/agent-runs?kind=${kind}`) })
   const create = useMutation({
     mutationFn: () => {
       const [provider, ...m] = model.split('|')
-      return api<Run>('/agent-runs', { json: { kind, text, provider, model: m.join('|') } })
+      return api<Run>('/agent-runs', { json: { kind, text, provider, model: m.join('|'), deep: kind === 'research' && deep } })
     },
     onSuccess: (r) => nav(`/app/agents/${r.id}`),
   })
@@ -115,8 +117,14 @@ export function NewRunPage({ kind }: { kind: Run['kind'] }) {
                   )),
                 )}
               </select>
+              {research ? (
+                <label className="flex items-center gap-2 text-sm" title="More searches, a second round to fill gaps, and a longer report with sections. Takes a few minutes.">
+                  <input type="checkbox" checked={deep} onChange={(e) => setDeep(e.target.checked)} />
+                  Deep Research
+                </label>
+              ) : null}
               <Button type="submit" className="ml-auto" disabled={create.isPending || text.trim().length < 3}>
-                {research ? 'Start research' : 'Check claim'}
+                {research ? (deep ? 'Start deep research' : 'Start research') : 'Check claim'}
               </Button>
             </div>
           </form>
@@ -248,7 +256,15 @@ export function RunDetailPage() {
               </div>
             ) : null}
             {r.kind === 'research' ? <ImageGrid query={r.title} /> : null}
-            {r.result.report ? <CitedText text={r.result.report} sources={sources} /> : null}
+            {r.result.report ? (
+              r.result.deep ? (
+                <div className="text-sm leading-relaxed">
+                  <Markdown text={r.result.report.replace(/\[(\d{1,3})\]/g, (m, n: string) => (sources[Number(n) - 1] ? `[${m}](#source-${n})` : m))} />
+                </div>
+              ) : (
+                <CitedText text={r.result.report} sources={sources} />
+              )
+            ) : null}
             <div>
               <h3 className="mb-2 text-sm font-medium">Sources</h3>
               <ol className="space-y-2 text-sm">
