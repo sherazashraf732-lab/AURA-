@@ -404,7 +404,7 @@ PROVIDERS.update(
     }
 )
 _sn = PROVIDERS["sambanova"]
-_sn.info = replace(  # type: ignore[union-attr]
+_sn.info = replace(
     _sn.info,
     models=(
         *_sn.info.models,
@@ -413,7 +413,7 @@ _sn.info = replace(  # type: ignore[union-attr]
     ),
 )
 _sf = PROVIDERS["siliconflow"]
-_sf.info = replace(  # type: ignore[union-attr]
+_sf.info = replace(
     _sf.info,
     models=(
         *_sf.info.models,
