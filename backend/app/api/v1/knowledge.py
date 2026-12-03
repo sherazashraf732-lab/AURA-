@@ -30,12 +30,13 @@ class SourceOut(BaseModel):
 
 
 @router.get("/sources")
-def list_sources(user: CurrentUser, db: DbSession) -> list[SourceOut]:
-    rows = db.scalars(
-        select(KnowledgeSource)
-        .where(KnowledgeSource.owner_id == user.id)
-        .order_by(KnowledgeSource.created_at.desc())
-    )
+def list_sources(
+    user: CurrentUser, db: DbSession, project_id: UUID | None = None
+) -> list[SourceOut]:
+    stmt = select(KnowledgeSource).where(KnowledgeSource.owner_id == user.id)
+    if project_id:
+        stmt = stmt.where(KnowledgeSource.project_id == project_id)
+    rows = db.scalars(stmt.order_by(KnowledgeSource.created_at.desc()))
     return [SourceOut.model_validate(s, from_attributes=True) for s in rows]
 
 

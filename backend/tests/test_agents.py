@@ -83,3 +83,19 @@ def test_citation_and_parser_guards() -> None:
     assert v["verdict"] == "supported" and v["supporting"] == [1]
     assert parse_verdict("garbage", 3)["verdict"] == "insufficient_evidence"
     assert parse_verdict('{"verdict": "totally true"}', 3)["verdict"] == "insufficient_evidence"
+
+
+def test_deep_research_runs_follow_up_round_and_long_report(db: Session) -> None:
+    api = make_user(db)
+    r = api.post(
+        "/agent-runs",
+        {"kind": "research", "text": "Benefits of solar energy in Pakistan", "deep": True},
+    )
+    assert r.status_code == 201, r.text
+    run = wait_done(api, r.json()["id"])
+    assert run["status"] == "succeeded", run
+    names = [s["name"] for s in run["steps"]]
+    assert names[0] == "Plan deep research" and "Look for gaps" in names
+    assert names[-1] == "Write detailed report"
+    assert run["result"]["deep"] is True
+    assert all(1 <= n <= len(run["result"]["sources"]) for n in run["result"]["cited"])

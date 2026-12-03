@@ -3,7 +3,7 @@ import { useNavigate, useParams } from 'react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { AnimatePresence, motion } from 'motion/react'
 import * as Dialog from '@radix-ui/react-dialog'
-import { Archive, ArrowUp, Download, Info, Pencil, Square, Trash2 } from 'lucide-react'
+import { Archive, ArrowUp, Download, Info, Link2, PanelRight, Pencil, RefreshCw, Share2, Square, Star, Trash2, X } from 'lucide-react'
 import { AuraMark } from '@/components/brand/AuraMark'
 import { AttachButton } from '@/components/AttachButton'
 import { MicButton, SpeakButton } from '@/components/Voice'
@@ -15,6 +15,13 @@ import { api, ApiError } from '@/lib/api'
 import { useAuth } from '@/lib/auth'
 import { streamMessage, type ChatMessage, type Conversation, type ProviderInfo } from '@/lib/chat'
 import { cn } from '@/lib/utils'
+import { CopyButton } from '@/components/CopyButton'
+import { CanvasPanel } from '@/components/chat/Canvas'
+import { canvasFrom, canvasRequest, revisedText, type CanvasDoc } from '@/lib/canvas'
+import { composeMessage, splitMessage } from '@/lib/attachments'
+import { download, printAsPdf, toMarkdown, toText } from '@/lib/exportChat'
+import { loadSavedPrompts, storeSavedPrompts, titleFrom, type QuickPrompt } from '@/lib/prompts'
+import type { Assistant } from '@/lib/assistants'
 
 
 function ConsentDialog({ provider, onAccept, onCancel }: { provider: ProviderInfo; onAccept: () => void; onCancel: () => void }) {
@@ -72,6 +79,94 @@ interface LiveMessage extends Partial<ChatMessage> {
   streaming?: boolean
 }
 
+function ShareDialog({ conversationId, title, shared, messages, onClose, onChanged }: {
+  conversationId: string
+  title: string
+  shared: boolean
+  messages: ChatMessage[]
+  onClose: () => void
+  onChanged: () => void
+}) {
+  const [link, setLink] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const slug = title.replace(/[^\p{L}\p{N}]+/gu, '-').slice(0, 60) || 'aura-chat'
+  const createLink = async () => {
+    setBusy(true)
+    try {
+      const r = await api<{ token: string }>(`/conversations/${conversationId}/share`, { method: 'POST' })
+      setLink(`${window.location.origin}/share/${r.token}`)
+      onChanged()
+    } finally {
+      setBusy(false)
+    }
+  }
+  const stop = async () => {
+    await api(`/conversations/${conversationId}/share`, { method: 'DELETE' })
+    setLink(null)
+    onChanged()
+  }
+  return (
+    <Dialog.Root open onOpenChange={(o) => !o && onClose()}>
+      <Dialog.Portal>
+        <Dialog.Overlay className="fixed inset-0 z-40 bg-black/60" />
+        <Dialog.Content className="fixed left-1/2 top-1/2 z-50 w-[min(480px,92vw)] -translate-x-1/2 -translate-y-1/2 space-y-5 rounded-xl border border-border bg-bg-elevated p-6">
+          <Dialog.Title className="text-lg font-semibold">Share or download</Dialog.Title>
+          <Dialog.Description className="sr-only">Create a read-only link or download this chat.</Dialog.Description>
+          <div className="space-y-2">
+            <h3 className="text-sm font-medium">Read-only link</h3>
+            <p className="text-xs text-muted">Anyone with the link can read this chat. Attached file contents are not shown.</p>
+            {link ? (
+              <div className="flex items-center gap-2">
+                <Input readOnly value={link} aria-label="Share link" onFocus={(e) => e.currentTarget.select()} />
+                <CopyButton text={link} label="Copy link" />
+              </div>
+            ) : null}
+            <div className="flex flex-wrap gap-2">
+              <Button size="sm" onClick={() => void createLink()} disabled={busy}>
+                <Link2 className="h-4 w-4" /> {shared || link ? 'Make a new link' : 'Create link'}
+              </Button>
+              {shared || link ? <Button size="sm" variant="secondary" onClick={() => void stop()}>Stop sharing</Button> : null}
+            </div>
+            {shared && !link ? <p className="text-xs text-muted">This chat is shared. Making a new link turns off the old one.</p> : null}
+          </div>
+          <div className="space-y-2">
+            <h3 className="text-sm font-medium">Download</h3>
+            <div className="flex flex-wrap gap-2">
+              <Button size="sm" variant="secondary" onClick={() => printAsPdf(title, messages)}><Download className="h-4 w-4" /> PDF</Button>
+              <Button size="sm" variant="secondary" onClick={() => download(`${slug}.md`, toMarkdown(title, messages), 'text/markdown')}><Download className="h-4 w-4" /> Markdown</Button>
+              <Button size="sm" variant="secondary" onClick={() => download(`${slug}.txt`, toText(title, messages), 'text/plain')}><Download className="h-4 w-4" /> Text</Button>
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() => void api<unknown>(`/conversations/${conversationId}/export`).then((d) => download(`${slug}.json`, JSON.stringify(d, null, 2), 'application/json'))}
+              >
+                JSON
+              </Button>
+            </div>
+          </div>
+          <div className="flex justify-end"><Button variant="ghost" onClick={onClose}>Close</Button></div>
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
+  )
+}
+
+function UserContent({ content }: { content: string }) {
+  const { text, files } = splitMessage(content)
+  return (
+    <>
+      {text}
+      {files.length ? (
+        <span className="mt-2 flex flex-wrap gap-1.5">
+          {files.map((f, i) => (
+            <span key={i} className="inline-flex items-center gap-1 rounded-md border border-border px-2 py-0.5 text-xs">{f.name}</span>
+          ))}
+        </span>
+      ) : null}
+    </>
+  )
+}
+
 export function ChatPage() {
   const { conversationId } = useParams()
   // Remount per conversation so local streaming state never leaks between chats.
@@ -101,6 +196,11 @@ function ChatView({ conversationId }: { conversationId?: string }) {
   const [consentFor, setConsentFor] = useState<ProviderInfo | null>(null)
   const [picked, setSelected] = useState<{ provider: string; model: string } | null>(null)
   const [renaming, setRenaming] = useState(false)
+  const [editFrom, setEditFrom] = useState<string | null>(null)
+  const [shareOpen, setShareOpen] = useState(false)
+  const [canvas, setCanvas] = useState<CanvasDoc | null>(null)
+  const [canvasBusy, setCanvasBusy] = useState(false)
+  const [saved, setSaved] = useState<QuickPrompt[]>(loadSavedPrompts)
   const abort = useRef<AbortController | null>(null)
   const bottom = useRef<HTMLDivElement>(null)
 
@@ -110,6 +210,12 @@ function ChatView({ conversationId }: { conversationId?: string }) {
     queryFn: () => api<Conversation>(`/conversations/${conversationId}`),
     enabled: !!conversationId,
   })
+  const assistant = useQuery({
+    queryKey: ['assistant', conv.data?.assistant_id],
+    queryFn: () => api<Assistant>(`/assistants/${conv.data!.assistant_id}`),
+    enabled: !!conv.data?.assistant_id,
+  })
+  const projects = useQuery({ queryKey: ['projects'], queryFn: () => api<{ id: string; name: string }[]>('/projects'), enabled: !!conversationId })
   const history = useQuery({
     queryKey: ['messages', conversationId],
     queryFn: () => api<ChatMessage[]>(`/conversations/${conversationId}/messages`),
@@ -146,11 +252,19 @@ function ChatView({ conversationId }: { conversationId?: string }) {
     return c.id
   }
 
-  async function send(text: string) {
+  async function send(text: string, truncateFrom?: string, onReply?: (reply: string) => void) {
     if (!me?.email_verified) return setError('Verify your email to start chatting.')
     if (providerInfo?.requires_consent && !me.provider_consent_at) return setConsentFor(providerInfo)
     setError(null)
     setNotice(null)
+    if (truncateFrom && conversationId) {
+      try {
+        await api(`/conversations/${conversationId}/messages/${truncateFrom}/onward`, { method: 'DELETE' })
+        await qc.refetchQueries({ queryKey: ['messages', conversationId] })
+      } catch (e) {
+        return setError(e instanceof ApiError ? e.message : 'Could not update the chat.')
+      }
+    }
     let cid: string
     try {
       cid = await ensureConversation()
@@ -164,11 +278,13 @@ function ChatView({ conversationId }: { conversationId?: string }) {
     const ctrl = new AbortController()
     abort.current = ctrl
     let target = cid
+    let reply = ''
     try {
       await streamMessage(
         cid,
         text,
         (e) => {
+          if (e.event === 'delta') reply += e.data.text
           if (e.event === 'delta') setLive((l) => l.map((m) => (m.key === botKey ? { ...m, content: m.content + e.data.text } : m)))
           else if (e.event === 'meta') setLive((l) => l.map((m) => (m.key === userKey ? { ...m, language: e.data.language } : m)))
           else if (e.event === 'continued') {
@@ -188,6 +304,7 @@ function ChatView({ conversationId }: { conversationId?: string }) {
       void qc.invalidateQueries({ queryKey: ['conversations'] })
       void qc.invalidateQueries({ queryKey: ['messages', target] })
       void qc.invalidateQueries({ queryKey: ['conversation', target] })
+      if (reply && onReply) onReply(reply)
       if (target !== conversationId) nav(`/app/chat/${target}`)
       else {
         await qc.refetchQueries({ queryKey: ['messages', target] })
@@ -199,7 +316,10 @@ function ChatView({ conversationId }: { conversationId?: string }) {
   const submit = (e?: FormEvent) => {
     e?.preventDefault()
     const text = draft.trim()
-    if (text && !streaming) void send(text)
+    if (text && !streaming) {
+      void send(text, editFrom ?? undefined)
+      setEditFrom(null)
+    }
   }
   const onKey = (e: KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === 'Enter' && !e.shiftKey) {
@@ -213,9 +333,21 @@ function ChatView({ conversationId }: { conversationId?: string }) {
     ...live,
   ]
 
-  const empty = !conversationId && messages.length === 0
+  const lastAssistant = live.length === 0 ? [...messages].reverse().find((m) => m.role === 'assistant') : undefined
+  const regenerate = () => {
+    const i = messages.findIndex((m) => m.key === lastAssistant?.key)
+    const prompt = [...messages.slice(0, i)].reverse().find((m) => m.role === 'user')
+    if (prompt?.id && !streaming) void send(prompt.content, prompt.id)
+  }
+  const empty = (!conversationId && messages.length === 0) || (!!assistant.data && messages.length === 0)
   const composer = (
     <form onSubmit={submit} className="rounded-2xl border border-border bg-surface p-3 shadow-sm focus-within:border-muted/60">
+      {editFrom ? (
+        <div className="mb-1 flex items-center gap-2 px-1 text-xs text-muted">
+          Editing a message. Sending replaces it and every reply after it.
+          <button type="button" className="inline-flex items-center gap-1 hover:text-fg" onClick={() => { setEditFrom(null); setDraft('') }}><X className="h-3.5 w-3.5" /> Cancel</button>
+        </div>
+      ) : null}
       <textarea
         aria-label="Message"
         dir="auto"
@@ -231,6 +363,23 @@ function ChatView({ conversationId }: { conversationId?: string }) {
         <AttachButton onText={(t) => setDraft((d) => t + d)} />
         <MicButton onText={(t) => setDraft((d) => (d ? `${d} ` : '') + t)} />
         <span className="flex-1" />
+        {draft.trim() && !streaming ? (
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            aria-label="Save as quick prompt"
+            title="Save as quick prompt"
+            onClick={() => {
+              if (saved.some((p) => p.text === draft.trim())) return
+              const next = [{ id: crypto.randomUUID(), title: titleFrom(draft), text: draft.trim(), custom: true }, ...saved]
+              setSaved(next)
+              storeSavedPrompts(next)
+            }}
+          >
+            <Star className={cn('h-4 w-4', saved.some((p) => p.text === draft.trim()) && 'fill-current text-primary-strong')} />
+          </Button>
+        ) : null}
         {providers.data ? (
           <ModelPicker providers={providers.data} value={`${selected.provider}|${selected.model}`} onChange={(provider, model) => setSelected({ provider, model })} />
         ) : null}
@@ -273,24 +422,26 @@ function ChatView({ conversationId }: { conversationId?: string }) {
               <Info className="h-3.5 w-3.5" /> Continued from earlier chat
             </Button>
           ) : null}
+          {assistant.data ? (
+            <span className="inline-flex items-center gap-1 rounded-full border border-border px-2 py-0.5 text-xs text-muted"><span aria-hidden>{assistant.data.emoji}</span>{assistant.data.name}</span>
+          ) : null}
           <div className="ml-auto flex items-center gap-1">
+            {projects.data?.length ? (
+              <select
+                aria-label="Project"
+                value={conv.data?.project_id ?? ''}
+                onChange={(e) => patch.mutate({ project_id: e.target.value || null })}
+                className="h-9 max-w-40 rounded-lg border border-border bg-surface px-2 text-sm"
+              >
+                <option value="">No project</option>
+                {projects.data.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+              </select>
+            ) : null}
             {conversationId ? (
               <>
                 <Button variant="ghost" size="icon" aria-label="Rename chat" onClick={() => setRenaming(true)}><Pencil className="h-4 w-4" /></Button>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  aria-label="Export chat"
-                  onClick={() =>
-                    void api<unknown>(`/conversations/${conversationId}/export`).then((data) => {
-                      const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }))
-                      const a = Object.assign(document.createElement('a'), { href: url, download: `aura-chat-${conversationId}.json` })
-                      a.click()
-                      URL.revokeObjectURL(url)
-                    })
-                  }
-                >
-                  <Download className="h-4 w-4" />
+                <Button variant="ghost" size="icon" aria-label="Share or download chat" title="Share or download" onClick={() => setShareOpen(true)}>
+                  <Share2 className="h-4 w-4" />
                 </Button>
                 <Button
                   variant="ghost"
@@ -323,13 +474,33 @@ function ChatView({ conversationId }: { conversationId?: string }) {
         {empty ? (
           <div className="flex flex-1 flex-col items-center justify-center px-4">
             <h1 className="mb-7 flex items-center gap-3 text-center font-serif text-3xl font-normal md:text-4xl">
-              <AuraMark size={36} /> {greeting()}{me?.display_name ? `, ${me.display_name.split(' ')[0]}` : ''}
+              {assistant.data ? (
+                <><span aria-hidden>{assistant.data.emoji}</span> {assistant.data.name}</>
+              ) : (
+                <><AuraMark size={36} /> {greeting()}{me?.display_name ? `, ${me.display_name.split(' ')[0]}` : ''}</>
+              )}
             </h1>
-            <div className="flex flex-wrap justify-center gap-2">
-              {CHIPS.map(([label, prompt]) => (
-                <button key={label} type="button" onClick={() => setDraft(prompt)} className="rounded-full border border-border bg-surface px-3 py-1.5 text-sm text-muted hover:text-fg">
-                  {label}
-                </button>
+            {assistant.data?.description ? <p className="mb-4 text-center text-sm text-muted">{assistant.data.description}</p> : null}
+            <div className="flex max-w-2xl flex-wrap justify-center gap-2">
+              {(assistant.data
+                ? assistant.data.starters.map((t) => [t, t] as [string, string])
+                : [...CHIPS, ...saved.map((p) => [`★ ${p.title}`, p.text] as [string, string])]
+              ).map(([label, prompt]) => (
+                <span key={label} className="group relative">
+                  <button type="button" onClick={() => setDraft(prompt)} className="rounded-full border border-border bg-surface px-3 py-1.5 text-sm text-muted hover:text-fg">
+                    {label}
+                  </button>
+                  {label.startsWith('★ ') && !assistant.data ? (
+                    <button
+                      type="button"
+                      aria-label={`Remove saved prompt ${label.slice(2)}`}
+                      className="absolute -right-1 -top-1 hidden rounded-full border border-border bg-bg-elevated p-0.5 text-muted hover:text-fg group-hover:block"
+                      onClick={() => { const next = saved.filter((x) => x.text !== prompt); setSaved(next); storeSavedPrompts(next) }}
+                    >
+                      <X className="h-3 w-3" />
+                    </button>
+                  ) : null}
+                </span>
               ))}
             </div>
           </div>
@@ -354,9 +525,25 @@ function ChatView({ conversationId }: { conversationId?: string }) {
                       m.status === 'error' && 'border-danger/50',
                     )}
                   >
-                    {m.role === 'assistant' && m.content ? <Markdown text={m.content} /> : m.content || (m.streaming ? <span className="inline-block h-4 w-2 animate-pulse bg-primary-strong align-middle" aria-label="AURA is typing" /> : <em className="text-muted">No reply</em>)}
+                    {m.role === 'assistant' && m.content ? <Markdown text={m.content} /> : m.role === 'user' ? <UserContent content={m.content} /> : m.content || (m.streaming ? <span className="inline-block h-4 w-2 animate-pulse bg-primary-strong align-middle" aria-label="AURA is typing" /> : <em className="text-muted">No reply</em>)}
                   </div>
                   <div className="flex items-center gap-2 text-[11px] text-muted">
+                    {m.id && !m.streaming && m.content ? <CopyButton text={m.content} label="Copy message" /> : null}
+                    {m.id && m.role === 'user' && !streaming ? (
+                      <button type="button" aria-label="Edit message" title="Edit" className="rounded px-1.5 py-0.5 hover:bg-surface-2 hover:text-fg" onClick={() => { setEditFrom(m.id!); setDraft(splitMessage(m.content).text) }}>
+                        <Pencil className="h-3.5 w-3.5" />
+                      </button>
+                    ) : null}
+                    {m.key === lastAssistant?.key && m.id && !streaming ? (
+                      <button type="button" aria-label="Regenerate answer" title="Regenerate" className="rounded px-1.5 py-0.5 hover:bg-surface-2 hover:text-fg" onClick={regenerate}>
+                        <RefreshCw className="h-3.5 w-3.5" />
+                      </button>
+                    ) : null}
+                    {m.role === 'assistant' && m.content && !m.streaming ? (
+                      <button type="button" aria-label="Open in canvas" title="Open in canvas" className="rounded px-1.5 py-0.5 hover:bg-surface-2 hover:text-fg" onClick={() => setCanvas(canvasFrom(m.content))}>
+                        <PanelRight className="h-3.5 w-3.5" />
+                      </button>
+                    ) : null}
                     {m.role === 'assistant' && m.content && !m.streaming ? <><SpeakButton text={m.content} /><span>{timeAgo(m.created_at)}</span></> : null}
                     {m.status === 'stopped' ? <span>Stopped</span> : null}
                     {m.status === 'error' ? <span className="text-danger">Failed</span> : null}
@@ -380,6 +567,31 @@ function ChatView({ conversationId }: { conversationId?: string }) {
           </div>
         </div>
       </section>
+      {canvas ? (
+        <CanvasPanel
+          doc={canvas}
+          busy={canvasBusy}
+          onChange={setCanvas}
+          onClose={() => setCanvas(null)}
+          onAsk={(instruction) => {
+            const doc = canvas
+            setCanvasBusy(true)
+            void send(composeMessage(canvasRequest(instruction, doc), [{ name: 'canvas', kind: 'canvas', text: doc.text, truncated: false }]), undefined, (reply) =>
+              setCanvas((cur) => (cur ? { ...cur, text: revisedText(reply, cur) } : cur)),
+            ).finally(() => setCanvasBusy(false))
+          }}
+        />
+      ) : null}
+      {shareOpen && conversationId ? (
+        <ShareDialog
+          conversationId={conversationId}
+          title={conv.data?.title ?? 'AURA chat'}
+          shared={!!conv.data?.shared}
+          messages={history.data ?? []}
+          onClose={() => setShareOpen(false)}
+          onChanged={() => void qc.invalidateQueries({ queryKey: ['conversation', conversationId] })}
+        />
+      ) : null}
       {consentFor ? (
         <ConsentDialog
           provider={consentFor}

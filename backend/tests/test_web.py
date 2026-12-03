@@ -37,3 +37,13 @@ def test_default_search_is_offline_without_keys() -> None:
     assert p.id == "fixture"
     hits = p.search("solar energy")
     assert len(hits) == 3 and all(h.url.startswith("https://example.org/") for h in hits)
+
+
+def test_live_data_detection_and_date() -> None:
+    from app.services.chat import _now_block, _web_block, needs_live_data
+
+    assert needs_live_data("What is the latest news about AI?")
+    assert needs_live_data("aaj ka dollar rate kya hai")
+    assert not needs_live_data("```python\nprint(1)\n```")
+    assert "Today is" in _now_block()
+    assert _web_block("latest news") == ""  # offline fixture search is never injected

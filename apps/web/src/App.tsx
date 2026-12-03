@@ -13,6 +13,9 @@ import { Spinner } from '@/components/ui/card'
 
 // Route-level code splitting keeps the first load small on slow connections.
 const GuestChatPage = lazy(() => import('@/pages/GuestChatPage').then((m) => ({ default: m.GuestChatPage })))
+const SharedChatPage = lazy(() => import('@/pages/SharedChatPage').then((m) => ({ default: m.SharedChatPage })))
+const ImagesPage = lazy(() => import('@/pages/ImagesPage').then((m) => ({ default: m.ImagesPage })))
+const AssistantsPage = lazy(() => import('@/pages/AssistantsPage').then((m) => ({ default: m.AssistantsPage })))
 const ChatPage = lazy(() => import('@/pages/ChatPage').then((m) => ({ default: m.ChatPage })))
 const MemoryPage = lazy(() => import('@/pages/MemoryPage').then((m) => ({ default: m.MemoryPage })))
 const ProjectsPage = lazy(() => import('@/pages/ProjectsPage').then((m) => ({ default: m.ProjectsPage })))
@@ -71,6 +74,7 @@ export function AppRoutes() {
       <Route path="/privacy" element={<PrivacyPage />} />
       <Route path="/cookies" element={<CookiePage />} />
       <Route path="/terms" element={<TermsPage />} />
+      <Route path="/share/:token" element={<SharedChatPage />} />
       <Route path="/app" element={<AppShell />}>
         <Route index element={<Navigate to="/app/chat" replace />} />
         <Route path="tools" element={<DashboardPage />} />
@@ -79,6 +83,8 @@ export function AppRoutes() {
         <Route path="chat" element={<ChatPage />} />
         <Route path="chat/:conversationId" element={<ChatPage />} />
         <Route path="memory" element={<MemoryPage />} />
+        <Route path="images" element={<ImagesPage />} />
+        <Route path="assistants" element={<AssistantsPage />} />
         <Route path="projects" element={<ProjectsPage />} />
         <Route path="projects/:projectId" element={<ProjectDetailPage />} />
         <Route path="knowledge" element={<KnowledgePage />} />

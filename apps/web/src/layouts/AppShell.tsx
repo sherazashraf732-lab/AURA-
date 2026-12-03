@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState } from 'react'
 import { Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router'
 import { AnimatePresence, motion } from 'motion/react'
 import * as Dialog from '@radix-ui/react-dialog'
-import { LogOut, Menu, Moon, Plus, Search, Settings, Sun, X } from 'lucide-react'
+import { Download, LogOut, Menu, Moon, Plus, Search, Settings, Sun, X } from 'lucide-react'
+import { useInstallPrompt } from '@/lib/install'
 import { useQuery } from '@tanstack/react-query'
 import type { Conversation } from '@/lib/chat'
 import { AuraMark } from '@/components/brand/AuraMark'
@@ -144,6 +145,7 @@ function VerifyBanner() {
 }
 
 export function AppShell() {
+  const { canInstall, install } = useInstallPrompt()
   const { me, loading, logout } = useAuth()
   const { theme, setTheme } = usePreferences()
   const [palette, setPalette] = useState(false)
@@ -200,6 +202,9 @@ export function AppShell() {
           <Button variant="ghost" size="icon" aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'} onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}>
             {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
           </Button>
+          {canInstall ? (
+            <Button variant="ghost" size="icon" aria-label="Install AURA as an app" title="Install app" onClick={() => void install()}><Download className="h-4 w-4" /></Button>
+          ) : null}
           <Button variant="ghost" size="icon" aria-label="Sign out" onClick={() => void logout().then(() => nav('/login'))}><LogOut className="h-4 w-4" /></Button>
         </div>
         <p className="mt-2 px-2 text-[11px] text-muted">Created by Sheraz Ashraf</p>
