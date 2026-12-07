@@ -587,7 +587,10 @@ def stream_guest(
     """Guest chat: free models only, nothing is written to the database."""
     text = turns[-1][1]
     detection = language.resolve(text, None, None)
-    system = SYSTEM_PROMPT + "\n\n" + detection.reply_instruction()
+    # Guests get the same date and live-search context as signed-in users (they were missing it).
+    system = "\n\n".join(
+        x for x in (SYSTEM_PROMPT, _now_block(), _web_block(text), detection.reply_instruction()) if x
+    )
     if recent.strip():  # guest chats live in the browser, which sends a digest of the others
         system += (
             f"\n\n<recent_chats>\nThe user's other recent chats:\n{recent.strip()}\n</recent_chats>"

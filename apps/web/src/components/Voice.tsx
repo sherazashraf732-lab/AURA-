@@ -6,7 +6,7 @@ const SR = (window as unknown as { SpeechRecognition?: new () => Rec; webkitSpee
   ?? (window as unknown as { webkitSpeechRecognition?: new () => Rec }).webkitSpeechRecognition
 
 /** Speak a prompt with the browser's free speech recognition (hidden where unsupported). */
-export function MicButton({ onText }: { onText: (t: string) => void }) {
+export function MicButton({ onText, bare }: { onText: (t: string) => void; bare?: boolean }) {
   const [on, setOn] = useState(false)
   const rec = useRef<Rec | null>(null)
   if (!SR) return null
@@ -23,7 +23,7 @@ export function MicButton({ onText }: { onText: (t: string) => void }) {
     r.start()
   }
   return (
-    <button type="button" onClick={toggle} aria-label={on ? 'Stop listening' : 'Speak your message'} aria-pressed={on} className={`grid h-9 w-9 place-items-center rounded-lg border border-border ${on ? 'bg-primary text-primary-fg' : 'text-muted hover:text-fg'}`}>
+    <button type="button" onClick={toggle} aria-label={on ? 'Stop listening' : 'Speak your message'} aria-pressed={on} className={`grid h-9 w-9 place-items-center ${bare ? 'rounded-full' : 'rounded-lg border border-border'} ${on ? 'bg-primary text-primary-fg' : 'text-muted hover:text-fg'}`}>
       {on ? <Square className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
     </button>
   )

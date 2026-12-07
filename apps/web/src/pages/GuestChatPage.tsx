@@ -1,7 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
-import { ArrowUp, Plus, Square } from 'lucide-react'
+import { ArrowUp, ChevronDown, PanelLeft, Square } from 'lucide-react'
 import { AuraMark } from '@/components/brand/AuraMark'
+import { DesignSidebar } from '@/components/layout/DesignSidebar'
+import { ChatWidget } from '@/components/ChatWidget'
+import { Chips, Hero } from '@/components/chat/Hero'
 import { AttachButton } from '@/components/AttachButton'
 import { MicButton, SpeakButton } from '@/components/Voice'
 import { timeAgo } from '@/lib/utils'
@@ -19,6 +22,7 @@ const CHIPS: [string, string][] = [
   ['⌕ Research', 'Research and explain '],
   ['{ } Code', 'Write code that '],
   ['▤ Analyze data', 'Analyze this data: '],
+  ['☼ Today\'s news', 'What are the top news headlines today?'],
 ]
 
 function load(): SavedChat[] {
@@ -27,11 +31,6 @@ function load(): SavedChat[] {
   } catch {
     return []
   }
-}
-
-function greeting(): string {
-  const h = new Date().getHours()
-  return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening'
 }
 
 export function GuestChatPage() {
@@ -52,6 +51,7 @@ export function GuestChatPage() {
   const end = useRef<HTMLDivElement>(null)
   const input = useRef<HTMLTextAreaElement>(null)
   const [choice, setChoice] = useState('auto|auto')
+  const [sideOpen, setSideOpen] = useState(true)
   const providers = useQuery({ queryKey: ['models'], queryFn: () => api<ProviderInfo[]>('/models') })
 
   useEffect(() => {
@@ -100,19 +100,21 @@ export function GuestChatPage() {
     }
   }
 
+  const models = providers.data?.find((p) => p.id === 'auto')?.models ?? [{ id: 'auto', label: 'Auto' }]
   const composer = (
     <form
-      className="w-full rounded-2xl border border-border bg-surface p-4 shadow-sm focus-within:border-muted/60"
+      className="flex w-full items-end gap-2 rounded-2xl bg-white/90 p-2 shadow-[0_8px_30px_rgb(76_60_180/0.10)] ring-1 ring-border backdrop-blur focus-within:ring-primary/40 dark:bg-surface"
       onSubmit={(e) => {
         e.preventDefault()
         void send()
       }}
     >
+      <AttachButton round onText={(t) => setText((d) => t + d)} />
       <textarea
         ref={input}
         aria-label="Message"
         dir="auto"
-        rows={2}
+        rows={1}
         value={text}
         onChange={(e) => setText(e.target.value)}
         onKeyDown={(e) => {
@@ -121,86 +123,77 @@ export function GuestChatPage() {
             void send()
           }
         }}
-        placeholder="How can I help you today?"
-        className="w-full resize-none bg-transparent text-base outline-none focus:outline-none focus-visible:outline-none focus-visible:ring-0 placeholder:text-muted"
+        placeholder="Chat here..."
+        className="max-h-40 min-h-9 flex-1 resize-none bg-transparent py-2 text-base outline-none focus:outline-none focus-visible:outline-none focus-visible:ring-0 placeholder:text-muted"
       />
-      <div className="mt-2 flex items-center gap-2">
-        <AttachButton onText={(t) => setText((d) => t + d)} />
-        <MicButton onText={(t) => setText((d) => (d ? `${d} ` : '') + t)} />
-        <select
-          aria-label="Model"
-          value={choice}
-          onChange={(e) => setChoice(e.target.value)}
-          className="ml-auto h-9 rounded-lg border border-border bg-surface px-2 text-sm text-muted"
-        >
-          {(providers.data?.find((p) => p.id === 'auto')?.models ?? [{ id: 'auto', label: 'Auto' }]).map((m) => (
-            <option key={m.id} value={`auto|${m.id}`}>{m.label}</option>
-          ))}
-        </select>
-        {busy ? (
-          <button type="button" aria-label="Stop" onClick={() => abort.current?.abort()} className="grid h-9 w-9 place-items-center rounded-lg bg-primary text-primary-fg">
-            <Square className="h-4 w-4" />
-          </button>
-        ) : (
-          <button type="submit" aria-label="Send" disabled={!text.trim()} className="grid h-9 w-9 place-items-center rounded-lg bg-primary text-primary-fg disabled:opacity-40">
-            <ArrowUp className="h-4 w-4" />
-          </button>
-        )}
-      </div>
+      <MicButton bare onText={(t) => setText((d) => (d ? `${d} ` : '') + t)} />
+      {busy ? (
+        <button type="button" aria-label="Stop" onClick={() => abort.current?.abort()} className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[#1f1f2e] text-white">
+          <Square className="h-4 w-4" />
+        </button>
+      ) : (
+        <button type="submit" aria-label="Send" disabled={!text.trim()} className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[#1f1f2e] text-white disabled:opacity-40">
+          <ArrowUp className="h-4 w-4" />
+        </button>
+      )}
     </form>
   )
 
-  return (
-    <div className="flex h-full bg-bg">
-      <aside className="hidden w-64 shrink-0 flex-col gap-1 border-r border-border bg-bg-elevated p-3 md:flex">
-        <Link to="/" className="mb-4 flex items-center gap-2 px-2 pt-1 text-lg font-semibold"><AuraMark size={26} /> AURA</Link>
-        <button type="button" onClick={() => setActiveId(crypto.randomUUID())} disabled={busy} className="flex items-center gap-2 rounded-xl border border-border bg-surface px-3 py-2 text-sm">
-          <Plus className="h-4 w-4" /> New chat
-        </button>
-        {['Chats', 'Projects', 'Research', 'Documents'].map((l) => (
-          <Link key={l} to="/login" className="rounded-lg px-3 py-2 text-sm hover:bg-surface-2">{l}</Link>
-        ))}
-        {chats.length > 0 && (
-          <div className="mt-3 min-h-0 overflow-y-auto">
-            <p className="px-3 pb-1 text-xs text-muted">Recents</p>
-            {chats.map((c) => (
-              <button key={c.id} type="button" disabled={busy} onClick={() => setActiveId(c.id)} className={`block w-full truncate rounded-lg px-3 py-2 text-left text-sm ${c.id === activeId ? 'bg-surface-2' : 'hover:bg-surface-2'}`}>
-                {c.title}
-              </button>
-            ))}
-          </div>
-        )}
-        <div className="mt-auto flex flex-col gap-2 p-1">
-          <Link to="/signup" className="rounded-lg bg-fg px-3 py-2 text-center text-sm font-medium text-bg">Sign up</Link>
-          <Link to="/login" className="rounded-lg border border-border px-3 py-2 text-center text-sm">Log in</Link>
-          <p className="mt-1 px-1 text-[11px] text-muted">Created by Sheraz Ashraf</p>
-        </div>
-      </aside>
+  const history = chats.map((c) => ({ id: c.id, title: c.title, active: c.id === activeId, onClick: () => setActiveId(c.id) }))
 
-      <main className="relative flex min-w-0 flex-1 flex-col">
-        <header className="flex items-center justify-between px-4 py-3 md:hidden">
-          <Link to="/" className="flex items-center gap-2 font-semibold"><AuraMark size={24} /> AURA</Link>
-          <Link to="/login" className="rounded-lg border border-border px-3 py-1.5 text-sm">Log in</Link>
+  return (
+    <div className="aura-side flex h-full">
+      {sideOpen ? (
+        <aside className="hidden w-[260px] shrink-0 p-4 md:block">
+          <DesignSidebar
+            guest
+            disabled={busy}
+            onNewChat={() => setActiveId(crypto.randomUUID())}
+            history={history}
+            onCollapse={() => setSideOpen(false)}
+            footer={
+              <div className="flex flex-col gap-2 pt-2">
+                <Link to="/signup" className="rounded-xl bg-primary px-3 py-2 text-center text-sm font-medium text-primary-fg hover:bg-primary-strong">Sign up</Link>
+                <Link to="/login" className="aura-pill rounded-xl px-3 py-2 text-center text-sm">Log in</Link>
+                <p className="mt-1 px-1 text-[11px] text-muted">Created by Sheraz Ashraf</p>
+              </div>
+            }
+          />
+        </aside>
+      ) : null}
+
+      <main className="aura-canvas relative flex min-w-0 flex-1 flex-col md:my-3 md:mr-3 md:rounded-[28px] md:border md:border-white/80 md:shadow-[0_10px_40px_rgb(76_60_180/0.08)]">
+        <header className="flex items-center gap-2 px-4 py-3">
+          {!sideOpen ? (
+            <button type="button" aria-label="Show sidebar" onClick={() => setSideOpen(true)} className="hidden rounded-lg p-2 text-muted hover:bg-white/70 hover:text-fg md:block"><PanelLeft className="h-4 w-4" /></button>
+          ) : null}
+          <Link to="/" className="flex items-center gap-2 font-semibold md:hidden"><AuraMark size={24} /> AURA</Link>
+          <label className="aura-pill relative hidden items-center gap-1 rounded-xl px-3 py-1.5 text-sm md:flex">
+            <span className="sr-only">Model</span>
+            <select aria-label="Model" value={choice} onChange={(e) => setChoice(e.target.value)} className="cursor-pointer appearance-none bg-transparent pr-5 outline-none">
+              {models.map((m) => <option key={m.id} value={`auto|${m.id}`}>{m.label}</option>)}
+            </select>
+            <ChevronDown className="pointer-events-none absolute right-2 h-4 w-4 text-muted" aria-hidden />
+          </label>
+          <span className="flex-1" />
+          <button type="button" onClick={() => setActiveId(crypto.randomUUID())} disabled={busy} className="aura-pill rounded-xl px-3 py-1.5 text-sm md:hidden">New</button>
+          <Link to="/login" className="aura-pill rounded-xl px-3 py-1.5 text-sm">Log in</Link>
         </header>
 
         {turns.length === 0 ? (
-          <div className="flex flex-1 flex-col items-center justify-center px-4">
-            <h1 className="mb-7 flex items-center gap-3 font-serif text-3xl font-normal md:text-4xl"><AuraMark size={36} /> {greeting()}</h1>
-            <div className="flex flex-wrap justify-center gap-2">
-              {CHIPS.map(([label, prompt]) => (
-                <button key={label} type="button" onClick={() => { setText(prompt); input.current?.focus() }} className="rounded-full border border-border bg-surface px-3 py-1.5 text-sm text-muted hover:text-fg">
-                  {label}
-                </button>
-              ))}
-            </div>
+          <div className="flex flex-1 flex-col items-center justify-center px-4 pb-6">
+            <Hero>
+              <div className="w-full max-w-2xl">{composer}</div>
+              <Chips items={CHIPS} onPick={(p) => { setText(p); input.current?.focus() }} />
+            </Hero>
           </div>
         ) : (
           <>
             <section className="w-full flex-1 overflow-y-auto" aria-live="polite">
-              <div className="mx-auto w-full max-w-3xl px-4 pt-6">
+              <div className="mx-auto w-full max-w-3xl px-4 pt-4">
               {turns.map((t, i) => (
                 <div key={i} className={`my-4 flex ${t.role === 'user' ? 'justify-end' : 'justify-start'}`}>
-                  <div dir="auto" className={`max-w-[85%] rounded-2xl px-4 py-2.5 leading-relaxed ${t.role === 'user' ? 'whitespace-pre-wrap bg-surface-2' : 'w-full'}`}>
+                  <div dir="auto" className={`max-w-[85%] rounded-2xl px-4 py-2.5 leading-relaxed ${t.role === 'user' ? 'whitespace-pre-wrap rounded-tr-md bg-primary text-primary-fg' : 'aura-pill w-full rounded-tl-md'}`}>
                     {t.role === 'assistant' && t.content ? <><Markdown text={t.content} />{!(busy && i === turns.length - 1) ? <span className="mt-1 flex items-center gap-2 text-[11px] text-muted"><SpeakButton text={t.content} />{timeAgo(t.at)}</span> : null}</> : t.content || (busy ? '…' : '')}
                   </div>
                 </div>
@@ -208,19 +201,18 @@ export function GuestChatPage() {
               <div ref={end} />
               </div>
             </section>
+            <div className="mx-auto w-full max-w-3xl px-4 pb-2">{composer}</div>
           </>
         )}
-        {/* One fixed place for the message box, on phone and desktop alike. */}
-        <div className="mx-auto w-full max-w-3xl px-4 pb-2">{composer}</div>
 
         <div className="mx-auto w-full max-w-3xl px-4">
           {error && <p role="alert" className="mb-1 text-center text-sm text-danger">{error}</p>}
         </div>
-        <footer className="pb-3 text-center text-xs text-muted">
-          Created by Sheraz Ashraf · <Link className="hover:underline" to="/privacy">Privacy Policy</Link> ·{' '}
-          <Link className="hover:underline" to="/terms">Terms of Service</Link> · <Link className="hover:underline" to="/cookies">Cookie Policy</Link> · AURA can make mistakes. Check important info.
+        <footer className="pb-3 text-center text-[11px] text-muted">
+          <Link className="hover:underline" to="/privacy">Privacy</Link> · <Link className="hover:underline" to="/terms">Terms</Link> · <Link className="hover:underline" to="/cookies">Cookies</Link> · AURA can make mistakes. Check important info.
         </footer>
       </main>
+      <ChatWidget />
     </div>
   )
 }

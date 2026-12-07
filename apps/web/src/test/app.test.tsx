@@ -6,7 +6,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { AppRoutes } from '@/App'
 import { AuthProvider } from '@/lib/auth'
 import { PreferencesProvider } from '@/lib/preferences'
-import { MODULES } from '@/lib/modules'
 
 function mockFetch(routes: Record<string, unknown>) {
   const calls: { url: string; init?: RequestInit }[] = []
@@ -47,7 +46,7 @@ describe('AURA web shell', () => {
   it('landing page offers sign up when signed out', async () => {
     mockFetch({ '/auth/me': null })
     renderAt('/')
-    expect(await screen.findByRole('heading', { name: /Good (morning|afternoon|evening)/ })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: /How can I help you today/ })).toBeInTheDocument()
     expect(screen.getAllByRole('link', { name: 'Sign up' })[0]).toHaveAttribute('href', '/signup')
   })
 
@@ -60,18 +59,15 @@ describe('AURA web shell', () => {
   it('visitors without an account land in guest chat', async () => {
     mockFetch({ '/auth/me': null })
     renderAt('/app')
-    expect(await screen.findByRole('heading', { name: /Good (morning|afternoon|evening)/ })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: /How can I help you today/ })).toBeInTheDocument()
   })
 
-  it('sidebar only shows live modules', async () => {
+  it('sidebar matches the design and Library lists every live tool', async () => {
     mockFetch({ '/auth/me': me })
     renderAt('/app')
     const nav = await screen.findByRole('navigation', { name: 'Main' })
-    for (const m of MODULES) {
-      const shown = m.status === 'live' && !m.adminOnly
-      if (shown) expect(nav).toHaveTextContent(m.name)
-      else expect(nav).not.toHaveTextContent(new RegExp(`^${m.name}$`))
-    }
+    for (const label of ['Library', 'Assistants', 'Projects']) expect(nav).toHaveTextContent(label)
+    expect(screen.getByRole('link', { name: /Library/ })).toHaveAttribute('href', '/app/tools')
   })
 
   it('login posts credentials with the CSRF header', async () => {

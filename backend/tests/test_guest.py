@@ -82,3 +82,40 @@ def test_new_chat_can_recall_earlier_chats(db: Session) -> None:
     user = db.scalar(select(User).where(User.email == "recall@example.com"))
     block = _recent_chats_block(db, user, db.get(Conversation, b["id"]))  # type: ignore[arg-type]
     assert "Pixel phone" in block
+
+
+def test_guest_prompt_has_date_and_live_search(monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    from app.modules import web
+    from app.services import chat as chat_svc
+
+    seen: list[str] = []
+
+    class Hit:
+        title, url, snippet, published = "Fresh headline", "https://example.com", "snippet", "today"
+
+    class FakeSearch:
+        id = "free"
+
+        def search(self, q: str, max_results: int = 5) -> list[Hit]:
+            return [Hit()]
+
+    monkeypatch.setattr(chat_svc, "default_search", lambda: FakeSearch())
+    monkeypatch.setattr(providers.AutoProvider, "candidates", lambda self, t: ["mock"])
+    real = providers.get_provider
+
+    def spy(pid: str):  # type: ignore[no-untyped-def]
+        p = real(pid)
+        orig = p.stream
+
+        def stream(model, msgs, result):  # type: ignore[no-untyped-def]
+            seen.append(msgs[0].content)
+            return orig(model, msgs, result)
+
+        monkeypatch.setattr(p, "stream", stream)
+        return p
+
+    monkeypatch.setattr(chat_svc, "get_provider", spy)
+    list(chat_svc.stream_guest([("user", "What is the latest news today?")]))
+    assert "<now>Today is" in seen[0]
+    assert "Fresh headline" in seen[0]
+    assert web  # module imported

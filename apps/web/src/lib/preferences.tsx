@@ -31,14 +31,14 @@ function save(key: string, value: string) {
 }
 
 export function PreferencesProvider({ children }: { children: ReactNode }) {
-  const [theme, setTheme] = useState<Theme>(() => load('aura.theme', ['dark', 'light'], 'light'))
+  const [theme, setTheme] = useState<Theme>(() => load('aura.theme.v2', ['dark', 'light'], 'light'))
   const [motion, setMotion] = useState<MotionLevel>(() =>
     load('aura.motion', ['full', 'reduced', 'off'], 'full'),
   )
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme
-    save('aura.theme', theme)
+    save('aura.theme.v2', theme)
   }, [theme])
 
   useEffect(() => {

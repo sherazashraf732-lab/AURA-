@@ -5,15 +5,15 @@
 
 :root,
 [data-theme="dark"] {
-  --bg: #262624;
-  --bg-elevated: #2b2b29;
-  --surface: #30302e;
-  --surface-2: #3a3a37;
-  --border: #45443f;
-  --text: #ece9e1;
-  --text-muted: #a8a49a;
-  --primary: #d97757;
-  --primary-strong: #e08a6d;
+  --bg: #15162a;
+  --bg-elevated: #1b1c33;
+  --surface: #23243f;
+  --surface-2: #2c2d4c;
+  --border: #3a3b5e;
+  --text: #ecebfa;
+  --text-muted: #a3a4c4;
+  --primary: #7b6cf6;
+  --primary-strong: #9488fa;
   --primary-fg: #ffffff;
   --accent: #d4a27f;
   --danger: #f87171;
@@ -25,22 +25,23 @@
 }
 
 [data-theme="light"] {
-  --bg: #f8f7f3;
-  --bg-elevated: #f1efe8;
+  /* Lavender glass look from the approved design (soft blue-white to violet). */
+  --bg: #f4f5fc;
+  --bg-elevated: #eef0fa;
   --surface: #ffffff;
-  --surface-2: #efede6;
-  --border: #e4e1d7;
-  --text: #2b2a27;
-  --text-muted: #6f6b62;
-  --primary: #c96442;
-  --primary-strong: #b5583a;
+  --surface-2: #eceefa;
+  --border: #e1e3f2;
+  --text: #23243a;
+  --text-muted: #6b6e8a;
+  --primary: #6a5cf2;
+  --primary-strong: #5847e6;
   --primary-fg: #ffffff;
-  --accent: #9c6b4e;
+  --accent: #8b7cf8;
   --danger: #b91c1c;
   --success: #047857;
   --warning: #92400e;
-  --ring: #c96442;
-  --glow: 0 1px 3px rgb(0 0 0 / 0.06);
+  --ring: #6a5cf2;
+  --glow: 0 6px 24px rgb(88 71 230 / 0.10);
   color-scheme: light;
 }
 
@@ -96,9 +97,54 @@ textarea[aria-label="Message"]:focus-visible {
 }
 
 .aura-backdrop {
-  background:
-    var(--bg);
+  background: var(--bg);
 }
+
+/* Main canvas: soft blue-white that turns violet toward the bottom right, as in the design. */
+.aura-canvas {
+  background:
+    radial-gradient(60% 55% at 100% 100%, rgb(176 140 255 / 0.55), transparent 70%),
+    radial-gradient(45% 40% at 80% 100%, rgb(214 170 255 / 0.45), transparent 70%),
+    radial-gradient(50% 50% at 0% 0%, rgb(225 240 255 / 0.9), transparent 70%),
+    linear-gradient(160deg, #f2f6ff 0%, #eef0fd 45%, #e7e3fb 100%);
+}
+[data-theme="dark"] .aura-canvas {
+  background:
+    radial-gradient(60% 55% at 100% 100%, rgb(110 80 220 / 0.45), transparent 70%),
+    linear-gradient(160deg, #17182c 0%, #1a1b33 50%, #221d42 100%);
+}
+.aura-side {
+  background: linear-gradient(180deg, #f1f3fd 0%, #eceefb 100%);
+}
+[data-theme="dark"] .aura-side {
+  background: var(--bg-elevated);
+}
+/* White translucent pill used by sidebar items, chips and inputs. */
+.aura-pill {
+  background: rgb(255 255 255 / 0.72);
+  border: 1px solid rgb(225 227 242 / 0.9);
+  box-shadow: 0 1px 2px rgb(35 36 58 / 0.04);
+  backdrop-filter: blur(10px);
+}
+[data-theme="dark"] .aura-pill {
+  background: rgb(44 45 76 / 0.7);
+  border-color: var(--border);
+}
+.aura-glass {
+  background: rgb(255 255 255 / 0.82);
+  border: 1px solid rgb(255 255 255 / 0.9);
+  box-shadow: 0 20px 50px rgb(76 60 180 / 0.18);
+  backdrop-filter: blur(16px);
+}
+[data-theme="dark"] .aura-glass {
+  background: rgb(35 36 63 / 0.9);
+  border-color: var(--border);
+}
+@keyframes aura-float {
+  0%, 100% { transform: translateY(0) }
+  50% { transform: translateY(-8px) }
+}
+.aura-float { animation: aura-float 4s ease-in-out infinite; }
 
 /* Animation intensity: "off" removes motion everywhere; OS reduced-motion is always respected. */
 [data-motion="off"] *,
