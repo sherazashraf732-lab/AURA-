@@ -589,7 +589,9 @@ def stream_guest(
     detection = language.resolve(text, None, None)
     # Guests get the same date and live-search context as signed-in users (they were missing it).
     system = "\n\n".join(
-        x for x in (SYSTEM_PROMPT, _now_block(), _web_block(text), detection.reply_instruction()) if x
+        x
+        for x in (SYSTEM_PROMPT, _now_block(), _web_block(text), detection.reply_instruction())
+        if x
     )
     if recent.strip():  # guest chats live in the browser, which sends a digest of the others
         system += (
