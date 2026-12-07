@@ -8,8 +8,8 @@ export function AuraMark({ size = 40, className }: { size?: number; animated?: b
     <svg width={size} height={size} viewBox="0 0 64 64" role="img" aria-label="AURA" className={cn('shrink-0', className)}>
       <defs>
         <linearGradient id={`${id}g`} x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stopColor="#e08a5f" />
-          <stop offset="100%" stopColor="#b8577a" />
+          <stop offset="0%" stopColor="#8f7dff" />
+          <stop offset="100%" stopColor="#5a46e0" />
         </linearGradient>
       </defs>
       <circle cx="32" cy="32" r="30" fill={`url(#${id}g)`} />
