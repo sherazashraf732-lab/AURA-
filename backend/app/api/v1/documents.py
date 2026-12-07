@@ -48,6 +48,7 @@ def chat_file(body: RenderIn, request: Request) -> Response:
 
 class DraftIn(BaseModel):
     prompt: str = Field(min_length=3, max_length=4000)
+    kind: str = Field(default="", max_length=60)
     provider: str = Field(default_factory=lambda: get_settings().default_provider)
     model: str = Field(default_factory=lambda: get_settings().default_model)
 
@@ -60,7 +61,12 @@ def draft(body: DraftIn, user: VerifiedUser, db: DbSession) -> svc.DocContent:
     lang = language.resolve(body.prompt, user.language_override, None).reply_instruction()
     result = StreamResult()
     msgs = [
-        ChatMessage("system", svc.DRAFT_PROMPT.replace("{language}", lang)),
+        ChatMessage(
+            "system",
+            svc.DRAFT_PROMPT.replace("{language}", lang).replace(
+                "{kind}", f"Document type: {body.kind}." if body.kind else ""
+            ),
+        ),
         ChatMessage("user", body.prompt),
     ]
     raw = "".join(provider.stream(body.model, msgs, result))
